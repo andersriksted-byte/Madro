@@ -1,5 +1,15 @@
 [
  {
+  "v": "1796035937",
+  "date": "2026-11-30",
+  "new": [
+   "Under Ugens tilbud i Opsætning vises butikkernes logoer i stedet for navnene, når du har lagt et logo ind."
+  ],
+  "fixed": [
+   "Teksten om, hvornår tilbuddene hentes, passer nu: hver morgen og igen ved middag for butikker, der mangler nye tilbud."
+  ]
+ },
+ {
   "v": "1796035831",
   "date": "2026-11-30",
   "new": [

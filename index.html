@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796035831";</script>
-<script src="config.js?v=1796035831"></script>
-<script src="importer.js?v=1796035831"></script>
-<script src="shim.js?v=1796035831"></script>
+<script>window.__appVersion="1796035937";</script>
+<script src="config.js?v=1796035937"></script>
+<script src="importer.js?v=1796035937"></script>
+<script src="shim.js?v=1796035937"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1143,6 +1143,7 @@ html.sheet-open.sheet-tabs .sheet{max-height:calc(100dvh - var(--tabh,68px) - 28
 .st-ck{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:800;display:none;place-items:center}
 .st-tile.on .st-ck{display:grid}
 .st-rm{position:absolute;bottom:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
+.st-ico{display:inline-grid;place-items:center;width:72px;height:30px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:2px 4px}.st-ico img{max-width:100%;max-height:24px;object-fit:contain}
 /* recipe actions: one tidy block — servings and share on top, two equal buttons, the main action full width */
 .rec-actions.ra{display:flex;flex-direction:column;gap:8px}
 .ra .ra-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -4748,7 +4749,7 @@ function sched(){return Object.assign({},SCHED_DEF,state.settings.schedule||{});
 function recWhen(){return {"2h":"automatisk hver 2. time (kl. 7–21)","3x":"automatisk kl. 7, 13 og 17","1x":"automatisk kl. 7","manual":"når du beder Claude om det i chatten"}[sched().recipes]||"automatisk";}
 function renderSched(){
   {const oi=$("#offInfo");if(oi){const when=(window.MADRO_INFO&&window.MADRO_INFO.offers)||"søndag og torsdag morgen";const u=fileOffers&&fileOffers.updatedAt?new Date(fileOffers.updatedAt):null;
-    oi.innerHTML="Tilbudsaviserne hentes automatisk "+esc(when)+" og lægges ind i appen.";}}
+    oi.innerHTML="Tilbuddene hentes automatisk hver morgen kl. 7 for de butikker, der har fået ny avis. Mangler en butik stadig nye tilbud, prøves den igen ved middagstid.";}}
   const sc=sched();const a=$("#schedOffers"),b=$("#schedRecipes");if(a)a.value=sc.offers;if(b)b.value=sc.recipes;
   document.querySelectorAll(".recWhen").forEach(e=>e.textContent=recWhen());
   const rl=state.runlog||{},f=v=>{const d=new Date(v);return isNaN(d)?"":d.toLocaleString("da-DK",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});};
@@ -4825,6 +4826,7 @@ async function exportCsv(){const msg=$("#exportMsg");const say=t=>{if(msg)msg.te
 $("#exportCsv").addEventListener("click",()=>exportCsv());
 /* store logos the family uploads themselves (Opsætning → Indkøb); shown next to the store name */
 function storeLogo(name){const l=state.settings&&state.settings.storeLogos;return (l&&l[name])||"";}
+function storeIcon(name){const l=storeLogo(name);return l?'<span class="st-ico"><img src="'+l+'" alt="'+esc(name)+'" title="'+esc(name)+'"></span>':esc(name);}
 function storeMark(name){const l=storeLogo(name);return (l?'<img class="slogo" src="'+l+'" alt="" aria-hidden="true">':'')+esc(name);}
 function renderStoreLogos(){const host=$("#storeLogos");if(!host)return;const st=state.settings;const list=allStores();
   host.innerHTML=list.map(n=>{const l=storeLogo(n);return '<div class="sl-logo-row"><span class="sl-logo-prev">'+(l?'<img src="'+l+'" alt="Logo for '+esc(n)+'">':'<span class="muted small">intet</span>')+'</span><span class="sl-logo-n">'+esc(n)+'</span>'+
@@ -4846,7 +4848,7 @@ function renderStores(){renderSched();try{renderStoreLogos();}catch(e){}renderKi
   else{
     const counts={};offs.forEach(o=>counts[o.store]=(counts[o.store]||0)+1);
     const upd=off.updatedAt?new Date(off.updatedAt):null;
-    $("#offerStatus").innerHTML='<div class="row" style="margin-bottom:6px"><span class="pill offer">'+offs.length+' gældende tilbud</span>'+(upd?'<span class="muted">Hentet '+fmtDate(upd)+'</span>':'')+(off.validNote&&!/^hentet/i.test(off.validNote)?'<span class="muted">· '+esc(off.validNote)+'</span>':'')+'</div>'+Object.entries(counts).map(([s,n])=>'<div class="row" style="justify-content:space-between;padding:3px 0"><span>'+esc(s)+'</span><span class="row" style="gap:10px"><span class="num muted">'+n+'</span>'+offerLinkHTML(s,"Se avis")+'</span></div>').join("")+'<div style="margin-top:8px"><button class="btn small" type="button" id="browseOffers">Se alle tilbud</button></div>';
+    $("#offerStatus").innerHTML='<div class="row" style="margin-bottom:6px"><span class="pill offer">'+offs.length+' gældende tilbud</span>'+(upd?'<span class="muted">Hentet '+fmtDate(upd)+'</span>':'')+(off.validNote&&!/^hentet/i.test(off.validNote)?'<span class="muted">· '+esc(off.validNote)+'</span>':'')+'</div>'+Object.entries(counts).map(([s,n])=>'<div class="row" style="justify-content:space-between;padding:3px 0;align-items:center"><span>'+storeIcon(s)+'</span><span class="row" style="gap:10px"><span class="num muted">'+n+'</span>'+offerLinkHTML(s,"Se avis")+'</span></div>').join("")+'<div style="margin-top:8px"><button class="btn small" type="button" id="browseOffers">Se alle tilbud</button></div>';
   }
 }
 document.addEventListener("change",e=>{const f=e.target.closest&&e.target.closest("[data-logofile]");if(!f||!f.files[0])return;const n=f.dataset.logofile;
