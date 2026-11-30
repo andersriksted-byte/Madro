@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796036706";</script>
-<script src="config.js?v=1796036706"></script>
-<script src="importer.js?v=1796036706"></script>
-<script src="shim.js?v=1796036706"></script>
+<script>window.__appVersion="1796036985";</script>
+<script src="config.js?v=1796036985"></script>
+<script src="importer.js?v=1796036985"></script>
+<script src="shim.js?v=1796036985"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4601,7 +4601,8 @@ function buildPlan(){
   const primary=sel.includes(state.settings.primary)?state.settings.primary:sel[0];
   const fixed=all.filter(x=>x.store),items=all.filter(x=>!x.store);
   // stores you picked for single items are always part of the trip
-  const must=[...new Set(fixed.map(x=>x.store))];
+  // your regular store is always on the trip – everything without a better offer elsewhere is bought there
+  const must=[...new Set([primary].concat(fixed.map(x=>x.store)).filter(Boolean))];
   const k=Math.max(must.length,Math.min(myMaxStores(),sel.length));
   const pool=sel.filter(x=>!must.includes(x));
   const matches=items.map(it=>({it,offers:offersFor(it.name,sel)}));
