@@ -1,5 +1,13 @@
 [
  {
+  "v": "1796036025",
+  "date": "2026-11-30",
+  "new": [],
+  "fixed": [
+   "Butikker med logo vises nu kun med logoet – navnet står ikke længere ved siden af."
+  ]
+ },
+ {
   "v": "1796035937",
   "date": "2026-11-30",
   "new": [

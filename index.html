@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796035937";</script>
-<script src="config.js?v=1796035937"></script>
-<script src="importer.js?v=1796035937"></script>
-<script src="shim.js?v=1796035937"></script>
+<script>window.__appVersion="1796036025";</script>
+<script src="config.js?v=1796036025"></script>
+<script src="importer.js?v=1796036025"></script>
+<script src="shim.js?v=1796036025"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1127,7 +1127,7 @@ html.sheet-open.sheet-tabs .sheet{max-height:calc(100dvh - var(--tabh,68px) - 28
 .pk-acts .chip{text-decoration:none;font-weight:600;min-height:44px;justify-content:center;text-align:center;padding:8px 6px;font-size:calc(13px * var(--fs));line-height:1.2;white-space:normal;border-radius:12px}
 .pk-acts[hidden]{display:none}
 .pk-choice{display:grid;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.pk-choice[hidden]{display:none}.pk-acts .chip.on{background:var(--ink);color:var(--bg)}
-.slogo{height:1.15em;width:auto;max-width:3.2em;object-fit:contain;vertical-align:-0.2em;margin-right:5px;border-radius:3px;background:#fff;padding:1px}
+.slogo{height:1.15em;width:auto;max-width:3.2em;object-fit:contain;vertical-align:-0.2em;margin-right:1px;border-radius:3px;background:#fff;padding:1px}
 .sl-head .slogo{height:1.3em;max-width:4em}
 .sl-logos summary{cursor:pointer;font-weight:600;margin-top:8px}
 .sl-logo-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -4827,7 +4827,7 @@ $("#exportCsv").addEventListener("click",()=>exportCsv());
 /* store logos the family uploads themselves (Opsætning → Indkøb); shown next to the store name */
 function storeLogo(name){const l=state.settings&&state.settings.storeLogos;return (l&&l[name])||"";}
 function storeIcon(name){const l=storeLogo(name);return l?'<span class="st-ico"><img src="'+l+'" alt="'+esc(name)+'" title="'+esc(name)+'"></span>':esc(name);}
-function storeMark(name){const l=storeLogo(name);return (l?'<img class="slogo" src="'+l+'" alt="" aria-hidden="true">':'')+esc(name);}
+function storeMark(name){const l=storeLogo(name);return l?'<img class="slogo" src="'+l+'" alt="'+esc(name)+'" title="'+esc(name)+'">':esc(name);}
 function renderStoreLogos(){const host=$("#storeLogos");if(!host)return;const st=state.settings;const list=allStores();
   host.innerHTML=list.map(n=>{const l=storeLogo(n);return '<div class="sl-logo-row"><span class="sl-logo-prev">'+(l?'<img src="'+l+'" alt="Logo for '+esc(n)+'">':'<span class="muted small">intet</span>')+'</span><span class="sl-logo-n">'+esc(n)+'</span>'+
     '<button type="button" class="btn small" data-logopaste="'+esc(n)+'">Sæt ind</button><label class="btn plain small">'+(l?'Skift':'Vælg billede')+'<input type="file" accept="image/*" data-logofile="'+esc(n)+'" hidden></label>'+(l?'<button type="button" class="linkbtn" data-logorm="'+esc(n)+'">Fjern</button>':'')+'</div>';}).join("");}
