@@ -1,5 +1,14 @@
 [
  {
+  "v": "1796036215",
+  "date": "2026-11-30",
+  "new": [],
+  "fixed": [
+   "Indstillingen \"Højst antal butikker\" bliver nu altid brugt, også på en telefon, hvor du ikke selv har valgt antal.",
+   "Med 2 butikker tages butik nummer 2 nu også med, når den gør turen mindst 10 kr. billigere – ikke kun når den har flere af dine varer på tilbud."
+  ]
+ },
+ {
   "v": "1796036025",
   "date": "2026-11-30",
   "new": [],

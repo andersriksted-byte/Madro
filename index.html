@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796036025";</script>
-<script src="config.js?v=1796036025"></script>
-<script src="importer.js?v=1796036025"></script>
-<script src="shim.js?v=1796036025"></script>
+<script>window.__appVersion="1796036215";</script>
+<script src="config.js?v=1796036215"></script>
+<script src="importer.js?v=1796036215"></script>
+<script src="shim.js?v=1796036215"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4607,12 +4607,14 @@ function buildPlan(){
   const matches=items.map(it=>({it,offers:offersFor(it.name,sel)}));
   let best=null;
   const cands=must.length>=k?[must]:combos(pool,k-must.length).map(c=>must.concat(c)).concat(must.length?[must]:[]);
-  cands.forEach(c=>{
-    let count=0,sum=0;
+  const scored=cands.map(c=>{let count=0,sum=0;
     matches.forEach(m=>{const o=m.offers.find(o=>c.includes(o.store));if(o){count++;sum+=o.price;}});
-    const score=[count,-c.length,c.includes(primary)?1:0,-sum];
-    if(!best||cmp(score,best.score)>0)best={stores:c,score};
-  });
+    return {stores:c,count,sum};});
+  // most items on offer first; then fewer stores – unless an extra store makes the trip at least 10 kr. cheaper
+  scored.forEach(x=>{const score=[x.count,-x.stores.length,x.stores.includes(primary)?1:0,-x.sum];
+    if(!best||cmp(score,best.score)>0)best={stores:x.stores,score,sum:x.sum,count:x.count};});
+  if(best){const cheaper=scored.filter(x=>x.count>=best.count&&x.stores.length>best.stores.length&&x.sum<=best.sum-10).sort((a,b)=>a.sum-b.sum)[0];
+    if(cheaper)best={stores:cheaper.stores,score:[],sum:cheaper.sum,count:cheaper.count};}
   const chosen=best?best.stores:[primary];
   const per={};const ensure=s=>per[s]=per[s]||{offer:[],other:[],fixed:[],sum:0};chosen.forEach(ensure);
   let total=0,offerCount=0;const rest=[];
@@ -4875,7 +4877,7 @@ $("#addStoreForm").addEventListener("submit",async e=>{e.preventDefault();const 
   $("#addStore").value="";renderStores();await saveSettings();toast((exists||v)+" er valgt");});
 $("#primary").addEventListener("change",async e=>{state.settings.primary=e.target.value;await saveSettings();});
 /* how many stores per trip is each person's own choice; the family setting is only the starting point */
-function myMaxStores(){const v=+myPref("maxStores",0);return v>0?v:2;}
+function myMaxStores(){let v=0;try{v=+JSON.parse(localStorage.getItem("mp_my_maxStores")||"0");}catch(e){}return v>0?v:2;}
 $("#maxSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setMyPref("maxStores",+b.dataset.v);renderStores();try{renderShop();}catch(x){}});
 $("#copyOffer").addEventListener("click",()=>copy("Opdater tilbuddene i min madplan-app"));
 
