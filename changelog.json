@@ -1,5 +1,13 @@
 [
  {
+  "v": "1796036706",
+  "date": "2026-11-30",
+  "new": [],
+  "fixed": [
+   "Indkøbsturen bruger nu op til det antal butikker, du har valgt, når det gør tilbudsvarerne billigere – også selvom én butik har alle varerne."
+  ]
+ },
+ {
   "v": "1796036493",
   "date": "2026-11-30",
   "new": [],
