@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796035008";</script>
-<script src="config.js?v=1796035008"></script>
-<script src="importer.js?v=1796035008"></script>
-<script src="shim.js?v=1796035008"></script>
+<script>window.__appVersion="1796035273";</script>
+<script src="config.js?v=1796035273"></script>
+<script src="importer.js?v=1796035273"></script>
+<script src="shim.js?v=1796035273"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1518,7 +1518,7 @@ body.wv-on .toast{z-index:210}
         <h4>Butikker I handler i</h4>
         <p class="small muted" style="margin:0">Tryk for at vælge til og fra.</p>
         <div class="row" id="storeChips"></div>
-        <details class="sl-logos"><summary>Butikslogoer</summary><p class="small muted" style="margin:6px 0">Læg selv et logo ind for jeres butikker, så de er lettere at kende på indkøbslisten og i tilbuddene. Logoerne gemmes kun i jeres familie.</p><div id="storeLogos"></div></details>
+        <details class="sl-logos"><summary>Butikslogoer</summary><p class="small muted" style="margin:6px 0">Find logoet på nettet, hold fingeren på billedet og vælg <b>Kopiér</b>. Kom tilbage og tryk <b>Sæt ind</b> ud for butikken. Læg selv et logo ind for jeres butikker, så de er lettere at kende på indkøbslisten og i tilbuddene. Logoerne gemmes kun i jeres familie.</p><div id="storeLogos"></div></details>
         <form class="row" id="addStoreForm" style="flex-wrap:nowrap">
           <input type="text" id="addStore" placeholder="Tilføj butik, fx Lokal købmand" maxlength="40" aria-label="Ny butik">
           <button class="btn small" type="submit">Tilføj</button>
@@ -4819,7 +4819,7 @@ function storeLogo(name){const l=state.settings&&state.settings.storeLogos;retur
 function storeMark(name){const l=storeLogo(name);return (l?'<img class="slogo" src="'+l+'" alt="" aria-hidden="true">':'')+esc(name);}
 function renderStoreLogos(){const host=$("#storeLogos");if(!host)return;const st=state.settings;const list=[...new Set((st.stores.length?st.stores:allStores()))];
   host.innerHTML=list.map(n=>{const l=storeLogo(n);return '<div class="sl-logo-row"><span class="sl-logo-prev">'+(l?'<img src="'+l+'" alt="Logo for '+esc(n)+'">':'<span class="muted small">intet</span>')+'</span><span class="sl-logo-n">'+esc(n)+'</span>'+
-    '<label class="btn plain small">'+(l?'Skift':'Tilføj logo')+'<input type="file" accept="image/*" data-logofile="'+esc(n)+'" hidden></label>'+(l?'<button type="button" class="linkbtn" data-logorm="'+esc(n)+'">Fjern</button>':'')+'</div>';}).join("");}
+    '<button type="button" class="btn small" data-logopaste="'+esc(n)+'">Sæt ind</button><label class="btn plain small">'+(l?'Skift':'Vælg billede')+'<input type="file" accept="image/*" data-logofile="'+esc(n)+'" hidden></label>'+(l?'<button type="button" class="linkbtn" data-logorm="'+esc(n)+'">Fjern</button>':'')+'</div>';}).join("");}
 function shrinkLogo(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const max=160,sc=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
   c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/png"));};im.onerror=()=>toast("Billedet kunne ikke læses");im.src=r.result;};r.readAsDataURL(file);}
 function renderStores(){renderSched();try{renderStoreLogos();}catch(e){}renderKidsEdit();renderSrcEdit();
@@ -4840,6 +4840,14 @@ function renderStores(){renderSched();try{renderStoreLogos();}catch(e){}renderKi
 document.addEventListener("change",e=>{const f=e.target.closest&&e.target.closest("[data-logofile]");if(!f||!f.files[0])return;const n=f.dataset.logofile;
   shrinkLogo(f.files[0],async d=>{state.settings.storeLogos=Object.assign({},state.settings.storeLogos||{},{[n]:d});renderStores();try{renderShop();}catch(x){}await saveSettings();toast("Logo for "+n+" er gemt");});f.value="";});
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-logorm]");if(!b)return;const n=b.dataset.logorm;const l=Object.assign({},state.settings.storeLogos||{});delete l[n];state.settings.storeLogos=l;renderStores();try{renderShop();}catch(x){}await saveSettings();});
+/* paste a logo you copied from a web page (long-press the picture → Kopiér) */
+async function setStoreLogo(n,blob){shrinkLogo(blob,async d=>{state.settings.storeLogos=Object.assign({},state.settings.storeLogos||{},{[n]:d});renderStores();try{renderShop();}catch(x){}await saveSettings();toast("Logo for "+n+" er gemt");});}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-logopaste]");if(!b)return;const n=b.dataset.logopaste;
+  try{if(!navigator.clipboard||!navigator.clipboard.read)throw new Error("x");const items=await navigator.clipboard.read();
+    for(const it of items){const t=it.types.find(x=>x.startsWith("image/"));if(t){await setStoreLogo(n,await it.getType(t));return;}}
+    toast("Der er ikke kopieret et billede. Hold fingeren på logoet på hjemmesiden, og vælg Kopiér.");}
+  catch(err){window.__logoPasteFor=n;toast("Tryk og hold her i appen, og vælg Indsæt – eller brug Vælg billede.");}});
+document.addEventListener("paste",e=>{const n=window.__logoPasteFor;if(!n)return;const f=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type.startsWith("image/"));if(!f)return;e.preventDefault();window.__logoPasteFor="";setStoreLogo(n,f.getAsFile());});
 async function saveSettings(){const b=Object.assign({},state.settings);delete b.id;await setDoc("meta","settings",b);}
 $("#storeChips").addEventListener("click",async e=>{const c=e.target.closest("[data-store]");if(!c)return;const s=c.dataset.store,st=state.settings;
   st.stores=st.stores.includes(s)?st.stores.filter(x=>x!==s):[...st.stores,s];

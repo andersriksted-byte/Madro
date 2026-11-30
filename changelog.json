@@ -1,5 +1,13 @@
 [
  {
+  "v": "1796035273",
+  "date": "2026-11-30",
+  "new": [
+   "Butikslogoer kan nu sættes ind direkte: Kopiér logoet fra en hjemmeside, og tryk Sæt ind ud for butikken under Opsætning → Indkøb → Butikslogoer."
+  ],
+  "fixed": []
+ },
+ {
   "v": "1796035008",
   "date": "2026-11-30",
   "new": [
