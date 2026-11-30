@@ -1,5 +1,13 @@
 [
  {
+  "v": "1796035008",
+  "date": "2026-11-30",
+  "new": [
+   "Du kan nu lægge et logo ind for hver butik under Opsætning → Indkøb → Butikslogoer. Logoet vises ved butikkens navn på indkøbslisten og i tilbuddene."
+  ],
+  "fixed": []
+ },
+ {
   "v": "1795865654",
   "date": "2026-11-28",
   "new": [],
