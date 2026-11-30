@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796036985";</script>
-<script src="config.js?v=1796036985"></script>
-<script src="importer.js?v=1796036985"></script>
-<script src="shim.js?v=1796036985"></script>
+<script>window.__appVersion="1796037420";</script>
+<script src="config.js?v=1796037420"></script>
+<script src="importer.js?v=1796037420"></script>
+<script src="shim.js?v=1796037420"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4614,9 +4614,11 @@ function buildPlan(){
   // most items on offer first; then fewer stores – unless an extra store (within your limit) makes the offers cheaper
   scored.forEach(x=>{const score=[x.count,-x.stores.length,x.stores.includes(primary)?1:0,-x.sum];
     if(!best||cmp(score,best.score)>0)best={stores:x.stores,score,sum:x.sum,count:x.count};});
-  if(best){const cheaper=scored.filter(x=>x.count>=best.count&&x.stores.length>best.stores.length&&x.sum<=best.sum-1).sort((a,b)=>a.sum-b.sum)[0];
+  if(best){const cheaper=scored.filter(x=>x.count>=best.count&&x.stores.length>best.stores.length&&x.sum<=best.sum-1).sort((a,b)=>a.sum-b.sum||a.stores.length-b.stores.length)[0];
     if(cheaper)best={stores:cheaper.stores,score:[],sum:cheaper.sum,count:cheaper.count};}
-  const chosen=best?best.stores:[primary];
+  // drop stores that end up with nothing to buy (your regular store and stores you picked yourself stay)
+  const used=new Set(must);matches.forEach(m=>{const o=best&&m.offers.find(o=>best.stores.includes(o.store));if(o)used.add(o.store);});
+  const chosen=best?best.stores.filter(x=>used.has(x)):[primary];
   const per={};const ensure=s=>per[s]=per[s]||{offer:[],other:[],fixed:[],sum:0};chosen.forEach(ensure);
   let total=0,offerCount=0;const rest=[];
   matches.forEach(m=>{const o=m.offers.find(o=>chosen.includes(o.store));if(o){per[o.store].offer.push({it:m.it,o});per[o.store].sum+=o.price;total+=o.price;offerCount++;}else rest.push(m.it);});
