@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796036215";</script>
-<script src="config.js?v=1796036215"></script>
-<script src="importer.js?v=1796036215"></script>
-<script src="shim.js?v=1796036215"></script>
+<script>window.__appVersion="1796036493";</script>
+<script src="config.js?v=1796036493"></script>
+<script src="importer.js?v=1796036493"></script>
+<script src="shim.js?v=1796036493"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3852,7 +3852,7 @@ function offerWhen(o){
   return o.assumed?"til "+t+" (antaget 1 uge)":"til "+t;
 }
 function offerText(o){return o.product+" "+fmtKr(o.price)+(o.unitText?" / "+o.unitText:"")+" · "+offerWhen(o)+(o.limit?" · "+o.limit:"");}
-const SYN={"svinekød":"grisekød","svin":"gris","flæsk":"gris","kyllingefilet":"kyllingebryst","creme":"fraiche","cremefraiche":"fraiche","piskefløde":"fløde","madlavningsfløde":"fløde","minimælk":"mælk","letmælk":"mælk","sødmælk":"mælk"};
+const SYN={"svinekød":"grisekød","svin":"gris","flæsk":"gris","kyllingefilet":"kyllingebryst","creme":"fraiche","cremefraiche":"fraiche","piskefløde":"fløde","madlavningsfløde":"fløde","minimælk":"mælk","letmælk":"mælk","sødmælk":"mælk","opvask":"opvaskemiddel","opvaskesæbe":"opvaskemiddel","håndopvask":"opvaskemiddel"};
 const SKIP=new Set(["frisk","friske","økologisk","økologiske","øko","dansk","danske","stor","store","lille","små","stk","g","kg","l","dl","ml","fx","og","med","m","i","til","a","à","eller","evt","pakke","bundt","fed","dåse","ca"]);
 // compound words that end like the item but are something else
 const SHORT_HEADS=["æg","ost","løg","ris","kål","bær","øl","vin","mel","olie","salt"];

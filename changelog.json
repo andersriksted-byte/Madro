@@ -1,5 +1,13 @@
 [
  {
+  "v": "1796036493",
+  "date": "2026-11-30",
+  "new": [],
+  "fixed": [
+   "Opvaskemiddel på listen finder nu også tilbud, der hedder \"opvask\"."
+  ]
+ },
+ {
   "v": "1796036215",
   "date": "2026-11-30",
   "new": [],
