@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796035273";</script>
-<script src="config.js?v=1796035273"></script>
-<script src="importer.js?v=1796035273"></script>
-<script src="shim.js?v=1796035273"></script>
+<script>window.__appVersion="1796035831";</script>
+<script src="config.js?v=1796035831"></script>
+<script src="importer.js?v=1796035831"></script>
+<script src="shim.js?v=1796035831"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1134,6 +1134,15 @@ html.sheet-open.sheet-tabs .sheet{max-height:calc(100dvh - var(--tabh,68px) - 28
 .sl-logo-prev{width:56px;height:32px;display:grid;place-items:center;background:#fff;border-radius:6px;border:1px solid var(--line);flex:none;overflow:hidden}
 .sl-logo-prev img{max-width:52px;max-height:28px;object-fit:contain}
 .sl-logo-n{flex:1;min-width:0}
+.st-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.st-tile-w{position:relative}
+.st-tile{position:relative;width:100%;height:58px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:#1f1b16;display:grid;place-items:center;padding:8px;cursor:pointer;opacity:.38;filter:grayscale(1);transition:opacity .15s,filter .15s,border-color .15s}
+.st-tile.on{opacity:1;filter:none;border-color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.st-tile img{max-width:100%;max-height:40px;object-fit:contain}
+.st-tn{font-weight:700;font-size:calc(13px * var(--fs));line-height:1.15;text-align:center}
+.st-ck{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:800;display:none;place-items:center}
+.st-tile.on .st-ck{display:grid}
+.st-rm{position:absolute;bottom:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
 /* recipe actions: one tidy block — servings and share on top, two equal buttons, the main action full width */
 .rec-actions.ra{display:flex;flex-direction:column;gap:8px}
 .ra .ra-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -1516,7 +1525,7 @@ body.wv-on .toast{z-index:210}
         </div>
         <div class="set-sec">
         <h4>Butikker I handler i</h4>
-        <p class="small muted" style="margin:0">Tryk for at vælge til og fra.</p>
+        <p class="small muted" style="margin:0">Tryk på en butik for at slå den til og fra. Læg logoer ind under Butikslogoer herunder.</p>
         <div class="row" id="storeChips"></div>
         <details class="sl-logos"><summary>Butikslogoer</summary><p class="small muted" style="margin:6px 0">Find logoet på nettet, hold fingeren på billedet og vælg <b>Kopiér</b>. Kom tilbage og tryk <b>Sæt ind</b> ud for butikken. Læg selv et logo ind for jeres butikker, så de er lettere at kende på indkøbslisten og i tilbuddene. Logoerne gemmes kun i jeres familie.</p><div id="storeLogos"></div></details>
         <form class="row" id="addStoreForm" style="flex-wrap:nowrap">
@@ -4817,7 +4826,7 @@ $("#exportCsv").addEventListener("click",()=>exportCsv());
 /* store logos the family uploads themselves (Opsætning → Indkøb); shown next to the store name */
 function storeLogo(name){const l=state.settings&&state.settings.storeLogos;return (l&&l[name])||"";}
 function storeMark(name){const l=storeLogo(name);return (l?'<img class="slogo" src="'+l+'" alt="" aria-hidden="true">':'')+esc(name);}
-function renderStoreLogos(){const host=$("#storeLogos");if(!host)return;const st=state.settings;const list=[...new Set((st.stores.length?st.stores:allStores()))];
+function renderStoreLogos(){const host=$("#storeLogos");if(!host)return;const st=state.settings;const list=allStores();
   host.innerHTML=list.map(n=>{const l=storeLogo(n);return '<div class="sl-logo-row"><span class="sl-logo-prev">'+(l?'<img src="'+l+'" alt="Logo for '+esc(n)+'">':'<span class="muted small">intet</span>')+'</span><span class="sl-logo-n">'+esc(n)+'</span>'+
     '<button type="button" class="btn small" data-logopaste="'+esc(n)+'">Sæt ind</button><label class="btn plain small">'+(l?'Skift':'Vælg billede')+'<input type="file" accept="image/*" data-logofile="'+esc(n)+'" hidden></label>'+(l?'<button type="button" class="linkbtn" data-logorm="'+esc(n)+'">Fjern</button>':'')+'</div>';}).join("");}
 function shrinkLogo(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const max=160,sc=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
@@ -4825,7 +4834,10 @@ function shrinkLogo(file,cb){const r=new FileReader();r.onload=()=>{const im=new
 function renderStores(){renderSched();try{renderStoreLogos();}catch(e){}renderKidsEdit();renderSrcEdit();
   const st=state.settings;
   const custom=st.customStores||[];
-  $("#storeChips").innerHTML=allStores().map(s=>'<span class="row" style="gap:2px"><button type="button" class="chip'+(st.stores.includes(s)?" on":"")+'" data-store="'+esc(s)+'" aria-pressed="'+st.stores.includes(s)+'">'+(st.stores.includes(s)?"✓ ":"")+esc(s)+'</button>'+(custom.includes(s)?'<button type="button" class="chip" data-rmstore="'+esc(s)+'" aria-label="Fjern '+esc(s)+'" style="padding:6px 9px">×</button>':'')+'</span>').join("");
+  $("#storeChips").className="st-tiles";
+  $("#storeChips").innerHTML=allStores().map(n=>{const on=st.stores.includes(n),l=storeLogo(n);
+    return '<span class="st-tile-w"><button type="button" class="st-tile'+(on?" on":"")+(l?" has-logo":"")+'" data-store="'+esc(n)+'" aria-pressed="'+on+'" title="'+esc(n)+'">'+(l?'<img src="'+l+'" alt="'+esc(n)+'">':'<span class="st-tn">'+esc(n)+'</span>')+'<span class="st-ck" aria-hidden="true">✓</span></button>'+
+      (custom.includes(n)?'<button type="button" class="st-rm" data-rmstore="'+esc(n)+'" aria-label="Fjern '+esc(n)+'">×</button>':'')+'</span>';}).join("");
   $("#primary").innerHTML=(st.stores.length?st.stores:allStores()).map(s=>'<option'+(s===st.primary?" selected":"")+'>'+esc(s)+'</option>').join("");
   {const n=Math.max(1,st.stores.length),cur=Math.min(myMaxStores(),n);/* one button per chosen store */
    $("#maxSeg").innerHTML=Array.from({length:n},(_,i)=>'<button type="button" data-v="'+(i+1)+'"'+(i+1===cur?' class="on"':'')+'>'+(i+1)+'</button>').join("");}
