@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796037420";</script>
-<script src="config.js?v=1796037420"></script>
-<script src="importer.js?v=1796037420"></script>
-<script src="shim.js?v=1796037420"></script>
+<script>window.__appVersion="1796661039";</script>
+<script src="config.js?v=1796661039"></script>
+<script src="importer.js?v=1796661039"></script>
+<script src="shim.js?v=1796661039"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1441,6 +1441,7 @@ body.wv-on .toast{z-index:210}
     <div class="stack" style="margin:10px 0;gap:8px"><div class="qs-row"><div class="dd-bar" id="qsBar" role="group" aria-label="Sortér og filtrér"></div><button type="button" class="icon-btn" id="rSearchTg" aria-label="Søg" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div><div id="rSearchBox" hidden><input type="text" data-clear id="rsearch" placeholder="Søg i opskrifter" enterkeyhint="search" autocomplete="off" style="width:100%"></div><div id="rfilters" hidden></div></div>
     <div class="stack" id="importList" style="margin-bottom:12px"></div>
     <div class="stack" id="recipeList"></div>
+    <div id="trashLink"></div>
   </section>
 
   <!-- MADPLAN -->
@@ -1690,9 +1691,32 @@ async function setDoc(col,id,data){
 }
 async function delDoc(col,id){
   if(col==="recipes"&&!can("del")){noPerm("del");return;}
+  if(col==="recipes"){ownDel.add(id);const r=getRecipe(id);if(r)await toTrash(r,"slettet");}
   if(db){try{await db.collection(col).doc(id).delete();}catch(e){handleErr(e);}}
   else{if(mem[col])delete mem[col][id];emitMem(col);}
 }
+/* ---------- papirkurv: slettede (eller forsvundne) opskrifter gemmes i 30 dage og kan hentes tilbage ---------- */
+const ownDel=new Set();let prevRecipes=null;
+function myPersonName(){try{const k=kidsList().find(k=>k.id===window.__mePerson);return k?k.name:"";}catch(e){return "";}}
+async function toTrash(r,how){const d=Object.assign({},r);const id=d.id;delete d.id;
+  const t={recipe:d,title:d.title||"",deletedAt:Date.now(),deletedBy:myPersonName(),how:how||"slettet"};
+  t.recipe=JSON.parse(JSON.stringify(t.recipe,(k,v)=>(typeof v==="number"&&!isFinite(v))?null:v));
+  try{if(db)await db.collection("trash").doc(id).set(t);else{mem.trash=mem.trash||{};mem.trash[id]=t;emitMem("trash");}}catch(e){}}
+function watchVanished(docs){const now=new Map(docs.map(d=>[d.id,d]));
+  if(prevRecipes&&prevRecipes.size){const gone=[...prevRecipes.keys()].filter(id=>!now.has(id)&&!ownDel.has(id));
+    // a single recipe that disappears without anyone pressing Slet on this phone is kept in the bin too
+    if(state.trash&&gone.length&&gone.length<=3)gone.forEach(id=>{const r=prevRecipes.get(id);if(!(state.trash||[]).some(t=>t.id===id))toTrash(r,"forsvandt");});}
+  prevRecipes=now;}
+function drawTrashLink(){const el=$("#trashLink");if(!el)return;const n=(state.trash||[]).length;
+  el.innerHTML=n?'<button type="button" class="linkbtn" id="trashBtn" style="margin:14px auto 0;display:block">🗑 Slettede opskrifter ('+n+')</button>':"";
+  const b=$("#trashBtn");if(b)b.onclick=openTrash;}
+function openTrash(){const list=state.trash||[];
+  const head='<div class="sheet-head"><div><h2>Slettede opskrifter</h2><div class="sub">Gemmes i 30 dage</div></div>'+closeBtn+'</div>';
+  openSheet(head+'<div class="stack">'+(list.length?list.map(t=>{const d=new Date(t.deletedAt);
+    return '<div class="card row" style="justify-content:space-between;flex-wrap:nowrap;gap:10px"><div style="min-width:0"><b>'+esc(t.title||"Uden titel")+'</b><div class="small muted">'+(t.how==="forsvandt"?"Forsvandt":"Slettet")+' '+esc(fmtDate(d))+' kl. '+String(d.getHours()).padStart(2,"0")+'.'+String(d.getMinutes()).padStart(2,"0")+(t.deletedBy?' · '+esc(t.deletedBy):'')+'</div></div><button type="button" class="btn small" data-restore="'+esc(t.id)+'">Gendan</button></div>';}).join(""):'<div class="empty">Ingen slettede opskrifter.</div>')+'</div>',s=>{
+    s.querySelectorAll("[data-restore]").forEach(b=>b.onclick=async()=>{const t=(state.trash||[]).find(x=>x.id===b.dataset.restore);if(!t)return;b.disabled=true;
+      try{await setDoc("recipes",t.id,t.recipe);if(db)await db.collection("trash").doc(t.id).delete();else{delete mem.trash[t.id];emitMem("trash");}}catch(e){b.disabled=false;return;}
+      toast(t.title+" er tilbage i Kogebogen");closeSheet();});});}
 function handleErr(e){
   const c=e&&e.code;
   if(c==="quota_exceeded")notice("Der er ikke mere plads i appens database. Slet nogle gamle opskrifter eller varer.");
@@ -1764,12 +1788,14 @@ async function init(){
     mem={};
     notice("Forhåndsvisning: dine ændringer gemmes ikke her. Åbn appen fra dit link for at gemme.");
   }
-  subscribeCol("recipes",docs=>{state.recipes=docs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));state.loaded=true;window._recSoft=true;renderRecipes();window._recSoft=false;renderPlan();renderLeftovers();resolvePending();});
+  subscribeCol("recipes",docs=>{watchVanished(docs);state.recipes=docs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));state.loaded=true;window._recSoft=true;renderRecipes();window._recSoft=false;renderPlan();renderLeftovers();resolvePending();});
   subscribeCol("imports",docs=>{state.imports=docs.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));renderImports();renderPlan();});
   subscribeCol("discover",docs=>{state.discover=docs;if(game.mode==="disc")renderGames();});
   subscribeCol("archive",docs=>{state.archive=docs;renderShop();});
   subscribeCol("plans",docs=>{state.plans={};docs.forEach(d=>state.plans[d.id]=d);renderPlan();renderLeftovers();window._recSoft=true;renderRecipes();window._recSoft=false;if(state.recipes.length)resolvePending();});
   subscribeCol("lists",docs=>{const d=docs.find(x=>x.id==="shopping");if(shopPending)return;state.shopping=(d&&Array.isArray(d.items))?d.items.slice():[];renderShop();renderPlan();if(!migrated)migrateOld();});
+  subscribeCol("trash",docs=>{const cut=Date.now()-30*864e5;state.trash=docs.filter(d=>(d.deletedAt||0)>cut).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0));
+    docs.filter(d=>(d.deletedAt||0)<=cut).forEach(d=>{try{db&&db.collection("trash").doc(d.id).delete();}catch(e){}});drawTrashLink();});
   subscribeCol("meta",docs=>{
     docs.forEach(d=>{
       if(d.id==="freq")state.freq=d.c||{};
