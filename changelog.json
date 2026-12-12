@@ -1,5 +1,15 @@
 [
  {
+  "v": "1797098949",
+  "date": "2026-12-12",
+  "new": [
+   "Opskrifter fra screenshots: Tryk \"+ Tilføj\" i Kogebogen og vælg \"📷 Fra screenshots\". Telefonen læser teksten, og du retter til, inden opskriften gemmes."
+  ],
+  "fixed": [
+   "Indsat opskriftstekst bliver nu læst direkte i appen, så du kan rette den til og gemme den."
+  ]
+ },
+ {
   "v": "1796661039",
   "date": "2026-12-07",
   "new": [

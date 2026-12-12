@@ -264,5 +264,58 @@ async function importRecipe(url,progress){
   if(!r.nutrition)delete r.nutrition;
   return r;
 }
-window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize};
+
+/* ---------- plain text (pasted or read from screenshots) -> recipe ---------- */
+const GROUP_H=/^(til\s|marinade|dressing|sauce|salat|topping|dej|fyld|creme|glasur|servering|tilbehør|bund|crumble|kage|fløderand)/i;
+const NOISE=/^(gem|del|print|udskriv|premium|log ind|annonce|reklame|læs mere|kommentar|bedøm|\d+\s*kommentarer)\b/i;
+const AMT0=/^\s*(\d|[½¼¾⅓⅔⅛])/;
+function recipeFromText(text,source){
+  text=String(text||"").replace(/\r/g,"").replace(/[|]/g," ").replace(/[ \t]+/g," ");
+  const lines=text.split("\n").map(l=>l.trim());
+  const nonEmpty=lines.filter(l=>l&&!NOISE.test(l));
+  const ii=lines.findIndex(l=>ING_H.test(l)&&l.length<40), si=lines.findIndex((l,i)=>i>ii&&STEP_H.test(l)&&l.length<40);
+  let ingL=[],stepL=[],head=[];
+  if(ii>=0){head=lines.slice(0,ii);ingL=lines.slice(ii+1,si>ii?si:undefined);stepL=si>ii?lines.slice(si+1):[];
+    if(si<0){/* no step heading: ingredients run until the first long sentence */const k=ingL.findIndex(l=>l.length>70&&!AMT0.test(l));if(k>=0){stepL=ingL.slice(k);ingL=ingL.slice(0,k);}}}
+  else{/* no headings: lines starting with an amount are ingredients, long lines are steps */
+    for(const l of nonEmpty){if(AMT0.test(l)&&l.length<80)ingL.push(l);else if(l.length>50)stepL.push(l);else if(!ingL.length)head.push(l);}}
+  // title: first short line before the ingredients that isn't a number/time line
+  const cand=head.filter(l=>l&&l.length>2&&l.length<80&&!NOISE.test(l)&&!/^\d+\s*(min|pers|time|t\b)/i.test(l)&&!/^(af|by)\s/i.test(l)&&/[a-zæøå]{3}/i.test(l)&&!/^\S+\.(dk|com|se|no|de|net|org)\b/i.test(l)&&!/\d{1,2}[.:]\d{2}/.test(l));
+  const title=(cand.find(l=>l.split(/\s+/).length>=2)||cand[0]||"Uden titel").replace(/[.:]$/,"");
+  const all=text;
+  const sv=/(\d+)\s*(?:[-–]\s*(\d+)\s*)?(?:pers|personer|portion|portioner|servings?|stk\.?\s*pers)/i.exec(all);
+  const tm=/(\d+)\s*(min(?:utter)?|timer?|t\.)\b/i.exec(head.join(" ")+" "+all.slice(0,600));
+  // ingredients: join wrapped lines, keep sub-group headings
+  const ings=[];let group="";let prev=null;
+  for(let l of ingL){l=l.replace(/^[-•*·▪︎◦]\s*/,"").trim();if(!l||NOISE.test(l))continue;
+    if(/:$/.test(l)&&l.length<40&&!AMT0.test(l)){group=l.replace(/:$/,"").trim();group=group[0].toUpperCase()+group.slice(1);continue;}
+    if(!AMT0.test(l)&&l.length<30&&GROUP_H.test(l)&&!/\b(og|salt|peber)\b/i.test(l)){group=l[0].toUpperCase()+l.slice(1);continue;}
+    if(prev&&(/[,(]$/.test(prev.raw)||(/^[a-zæøå]/.test(l)&&/\b(og|eller|i|til|evt\.?)$/i.test(prev.raw)))){prev.raw+=" "+l;Object.assign(prev,parseIngredient(prev.raw,prev.group));continue;}
+    const it=parseIngredient(l,group);it.raw=l;ings.push(it);prev=it;}
+  ings.forEach(i=>delete i.raw);
+  // steps: numbered lines start a new step, otherwise blank lines separate them; OCR line breaks inside a step are joined
+  const steps=[];let cur="";
+  const push=()=>{const t=cur.replace(/\s+/g," ").trim();if(t&&t.length>3&&!NOISE.test(t))steps.push(t.replace(/^(\d+)[.)]\s*/,""));cur="";};
+  const numbered=stepL.filter(l=>/^\d+[.)]\s/.test(l)).length>=2;
+  for(const l of stepL){if(!l){if(!numbered)push();continue;}
+    if(numbered&&/^\d+[.)]\s/.test(l)){push();cur=l;continue;}
+    if(/^(trin|step)\s*\d+/i.test(l)){push();continue;}
+    cur+=(cur&&/-$/.test(cur)?"":" ")+l.replace(/-$/,cur?"-":"");}
+  push();
+  return {title,servings:sv?+(sv[2]||sv[1]):4,time:tm?(tm[1]+(/^t/i.test(tm[2])?" t":" min")):"",description:"",
+    ingredients:ings.filter(i=>i.name&&i.name.length>1).slice(0,80),steps:steps.slice(0,40),tags:[],source:source||"",createdAt:Date.now(),image:""};}
+
+/* ---------- screenshots -> text (tekstgenkendelse på telefonen med Tesseract.js) ---------- */
+let tessP=null;
+function loadTesseract(){if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!tessP)tessP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=()=>window.Tesseract?res(window.Tesseract):rej(new Error("tekstgenkendelsen kunne ikke indlæses"));s.onerror=()=>{tessP=null;rej(new Error("tekstgenkendelsen kunne ikke hentes – tjek forbindelsen"));};document.head.appendChild(s);});
+  return tessP;}
+async function textFromImages(files,progress){
+  const T=await loadTesseract();if(progress)progress("Gør tekstgenkendelsen klar…");let cur=0;
+  const w=await T.createWorker("dan",1,{logger:m=>{if(progress&&m.status==="recognizing text")progress("Læser billede "+(cur+1)+" af "+files.length+"… "+Math.round((m.progress||0)*100)+" %");}});
+  const out=[];
+  try{for(;cur<files.length;cur++){if(progress)progress("Læser billede "+(cur+1)+" af "+files.length+"…");const r=await w.recognize(files[cur]);out.push(r.data.text||"");}}
+  finally{try{await w.terminate();}catch(e){}}
+  return out.join("\n\n");}
+window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages};
 })();

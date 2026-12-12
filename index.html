@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1796661039";</script>
-<script src="config.js?v=1796661039"></script>
-<script src="importer.js?v=1796661039"></script>
-<script src="shim.js?v=1796661039"></script>
+<script>window.__appVersion="1797098949";</script>
+<script src="config.js?v=1797098949"></script>
+<script src="importer.js?v=1797098949"></script>
+<script src="shim.js?v=1797098949"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1144,6 +1144,7 @@ html.sheet-open.sheet-tabs .sheet{max-height:calc(100dvh - var(--tabh,68px) - 28
 .st-tile.on .st-ck{display:grid}
 .st-rm{position:absolute;bottom:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
 .st-ico{display:inline-grid;place-items:center;width:72px;height:30px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:2px 4px}.st-ico img{max-width:100%;max-height:24px;object-fit:contain}
+.shots-row{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
 /* recipe actions: one tidy block — servings and share on top, two equal buttons, the main action full width */
 .rec-actions.ra{display:flex;flex-direction:column;gap:8px}
 .ra .ra-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -1419,6 +1420,10 @@ body.wv-on .toast{z-index:210}
       <div>
         <label class="lbl" for="impUrl">Link til opskriften</label>
         <input type="url" id="impUrl" placeholder="https://www.valdemarsro.dk/…">
+      </div>
+      <div class="web-only shots-row">
+        <label class="btn plain" for="impShots">📷 Fra screenshots</label><input type="file" id="impShots" accept="image/*" multiple hidden>
+        <span class="small muted">Tag skærmbilleder af opskriften (ingredienser og fremgangsmåde) og vælg dem her. Telefonen læser teksten, og du retter til, inden den gemmes.</span>
       </div>
       <div>
         <label class="lbl" for="impText">Opskriftens tekst (indsæt, så går Claude i gang)</label>
@@ -2636,9 +2641,9 @@ function impJob(st){
   return {
     get mini(){return mini;},
     step(t){txt=t;const v=P(t);if(v!=null)pct=Math.max(pct,v);else pct=Math.min(88,pct+4);if(!mini){st.innerHTML='<span class="spin"></span> '+esc(t);}draw();},
-    done(title,open){clearTimeout(timer);if(!mini)return false;
+    done(title,open,head){clearTimeout(timer);if(!mini)return false;
       pill.classList.remove("ip-small");pill.classList.add("ip-ok");pill.querySelector(".spin").outerHTML='<span class="ip-ok-i" aria-hidden="true">✓</span>';
-      pill.querySelector(".ip-h").textContent="Lagt i Kogebogen";txt=title+" · tryk for at åbne";pct=100;draw();
+      pill.querySelector(".ip-h").textContent=head||"Lagt i Kogebogen";txt=title+" · tryk for at åbne";pct=100;draw();
       const p=pill;p.onclick=()=>{p.remove();open();};p.querySelector(".ip-x").onclick=e=>{e.stopPropagation();p.remove();};setTimeout(()=>p.remove(),12000);return true;},
     fail(msg){clearTimeout(timer);if(!mini)return false;
       pill.classList.remove("ip-small");pill.classList.add("ip-err");pill.querySelector(".spin").outerHTML='<span class="ip-ok-i" aria-hidden="true">!</span>';
@@ -2646,6 +2651,18 @@ function impJob(st){
       const p=pill;p.onclick=()=>{p.remove();location.hash="#opskrifter";setTimeout(()=>{$("#importBox").style.display="flex";},80);};p.querySelector(".ip-x").onclick=e=>{e.stopPropagation();p.remove();};return true;}
   };
 }
+$("#impShots").addEventListener("change",async e=>{
+  const files=[...e.target.files||[]].filter(f=>/^image\//.test(f.type||"image/"));e.target.value="";if(!files.length)return;
+  const st=$("#impStatus");const M=window.MadroImporter;if(!M||!M.textFromImages){st.textContent="Screenshots kan kun læses i web-versionen af Madro.";return;}
+  const url=$("#impUrl").value.trim();const job=impJob(st);job.step("Henter tekstgenkendelsen…");
+  try{const text=await M.textFromImages(files,t=>job.step(t));
+    const r=M.recipeFromText(text,/^https?:\/\//i.test(url)?url:"");if(impImage)r.image=impImage;
+    if(!r.ingredients.length&&!r.steps.length)throw new Error("Jeg kunne ikke læse en opskrift på billederne. Tag skærmbilleder, hvor teksten er skarp og ikke dækket af reklamer.");
+    job.step("Klar");
+    const go=()=>{$("#impUrl").value="";$("#impText").value="";impImage="";showImpImage();$("#importBox").style.display="none";st.textContent="";openEditor(null,r);toast("Tjek opskriften, og ret det, telefonen har læst forkert");};
+    if(job.done(r.title,go,"Opskriften er læst – tjek den"))return;go();
+  }catch(err){const m=(err&&err.message)||"Billederne kunne ikke læses.";if(!job.fail(m))st.textContent=m;}
+});
 $("#impGo").addEventListener("click",async()=>{
   const url=$("#impUrl").value.trim(), text=$("#impText").value.trim(), st=$("#impStatus");
   if(!text){
@@ -2668,6 +2685,11 @@ $("#impGo").addEventListener("click",async()=>{
     try{await setDoc("imports",uid(),{url,status:"venter",createdAt:Date.now(),image:impImage||""});}catch(e){return;}
     $("#impUrl").value="";impImage="";showImpImage();$("#importBox").style.display="none";st.textContent="";
     toast(window.__webApp?"Henter opskriften…":sched().recipes==="manual"?"Linket er gemt. Skriv Hent mine opskrifter til Claude i chatten.":"Linket er gemt. Claude henter opskriften "+recWhen()+".");return;}
+  if(!sample&&window.MadroImporter&&window.MadroImporter.recipeFromText){/* web: read the pasted text here, then let the user check it */
+    const r=window.MadroImporter.recipeFromText(text,/^https?:\/\//i.test(url)?url:"");if(impImage)r.image=impImage;
+    if(!r.ingredients.length){st.textContent="Jeg kunne ikke finde ingredienserne i teksten. Tjek at overskriften \"Ingredienser\" er med, eller brug Skriv selv.";return;}
+    $("#impUrl").value="";$("#impText").value="";st.textContent="";impImage="";showImpImage();$("#importBox").style.display="none";
+    openEditor(null,r);toast("Tjek opskriften, og tryk Gem");return;}
   if(!sample){st.textContent="Claude er ikke tilgængelig i denne visning. Brug Skriv selv i stedet.";return;}
   const btn=$("#impGo");btn.disabled=true;const img0=impImage;const job=impJob(st);job.step("Claude sætter opskriften op…");
   try{
@@ -2968,7 +2990,7 @@ function openEditor(id,r,onSaved){
     sheetGuard={isDirty:()=>snap()!==start,save:()=>doSave(true)};
     s.querySelector("#edForm").addEventListener("submit",async e=>{e.preventDefault();await doSave(false);});
     async function doSave(leaving){
-      const old=id?getRecipe(id):null;
+      const old=id?getRecipe(id):((r&&(r.ingredients||[]).length)?r:null);/* a prefilled new recipe keeps its notes and groups */
       const parsed=s.querySelector("#edIng").value.split("\n").map(parseLine).filter(Boolean);
       // keep notes/groups of unchanged lines
       const ings=parsed.map(p=>{const m=old&&(old.ingredients||[]).find(o=>norm(o.name)===norm(p.name));return m?Object.assign({},p,{note:m.note||"",group:m.group||""}):Object.assign(p,{note:""});});
