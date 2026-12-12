@@ -1,5 +1,13 @@
 [
  {
+  "v": "1797099483",
+  "date": "2026-12-12",
+  "new": [],
+  "fixed": [
+   "Opskrifter fra screenshots læses bedre: punkttegn og løse tegn fjernes, mørke skærmbilleder læses tydeligere, hvert trin får sin egen linje, og drinks bliver genkendt."
+  ]
+ },
+ {
   "v": "1797098949",
   "date": "2026-12-12",
   "new": [

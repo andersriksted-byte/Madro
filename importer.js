@@ -269,6 +269,15 @@ async function importRecipe(url,progress){
 const GROUP_H=/^(til\s|marinade|dressing|sauce|salat|topping|dej|fyld|creme|glasur|servering|tilbehør|bund|crumble|kage|fløderand)/i;
 const NOISE=/^(gem|del|print|udskriv|premium|log ind|annonce|reklame|læs mere|kommentar|bedøm|\d+\s*kommentarer)\b/i;
 const AMT0=/^\s*(\d|[½¼¾⅓⅔⅛])/;
+/* OCR noise: bullets read as letters ("e 2 cl", "0 2 cl", "o 1 tsk"), stray marks at the end ("y Vs", "rr = ki", "-") and lone brackets */
+function cleanOcrLine(l){
+  l=l.replace(/^[\s•·*▪◦●○■□✓✔»«°©@>~=–—-]+/,"");
+  l=l.replace(/^(?:[eEoOcC0@®]|[eo]\.)\s+(?=\d|[½¼¾⅓⅔⅛])/,"");
+  for(let i=0;i<4;i++){const m=/\s+(\S{1,2}|\S*[=|~_<>{}\[\]\\/]\S*|[-–—.,:;]+)$/.exec(l);if(!m)break;const t=m[1];
+    if(/^(ca|g|kg|l|dl|cl|ml|stk|fed|evt)$/i.test(t)||/^\(.*\)$/.test(t))break;l=l.slice(0,m.index);}
+  const op=(l.match(/\(/g)||[]).length,cp=(l.match(/\)/g)||[]).length;
+  if(cp>op)l=l.replace(/\)(?![^(]*\()/,"").trim();else if(op>cp)l=l.replace(/\((?![^(]*\))/,"").trim();
+  return l.replace(/\s{2,}/g," ").trim();}
 function recipeFromText(text,source){
   text=String(text||"").replace(/\r/g,"").replace(/[|]/g," ").replace(/[ \t]+/g," ");
   const lines=text.split("\n").map(l=>l.trim());
@@ -287,7 +296,8 @@ function recipeFromText(text,source){
   const tm=/(\d+)\s*(min(?:utter)?|timer?|t\.)\b/i.exec(head.join(" ")+" "+all.slice(0,600));
   // ingredients: join wrapped lines, keep sub-group headings
   const ings=[];let group="";let prev=null;
-  for(let l of ingL){l=l.replace(/^[-•*·▪︎◦]\s*/,"").trim();if(!l||NOISE.test(l))continue;
+  for(let l of ingL){l=cleanOcrLine(l);if(!l||NOISE.test(l))continue;
+    if(!/[a-zæøå]{2}/i.test(l.replace(/^[\d.,\/½¼¾⅓⅔⅛\s-]+/,"")))continue;/* only an amount, no ingredient (text the OCR couldn't read) */
     if(/:$/.test(l)&&l.length<40&&!AMT0.test(l)){group=l.replace(/:$/,"").trim();group=group[0].toUpperCase()+group.slice(1);continue;}
     if(!AMT0.test(l)&&l.length<30&&GROUP_H.test(l)&&!/\b(og|salt|peber)\b/i.test(l)){group=l[0].toUpperCase()+l.slice(1);continue;}
     if(prev&&(/[,(]$/.test(prev.raw)||(/^[a-zæøå]/.test(l)&&/\b(og|eller|i|til|evt\.?)$/i.test(prev.raw)))){prev.raw+=" "+l;Object.assign(prev,parseIngredient(prev.raw,prev.group));continue;}
@@ -297,24 +307,35 @@ function recipeFromText(text,source){
   const steps=[];let cur="";
   const push=()=>{const t=cur.replace(/\s+/g," ").trim();if(t&&t.length>3&&!NOISE.test(t))steps.push(t.replace(/^(\d+)[.)]\s*/,""));cur="";};
   const numbered=stepL.filter(l=>/^\d+[.)]\s/.test(l)).length>=2;
-  for(const l of stepL){if(!l){if(!numbered)push();continue;}
+  for(let l of stepL){l=l.replace(/^[•·*▪◦●○■»«°>~–—-]+\s*/,"").replace(/^[eo]\s+(?=[A-ZÆØÅ])/,"");if(!l){if(!numbered)push();continue;}
     if(numbered&&/^\d+[.)]\s/.test(l)){push();cur=l;continue;}
     if(/^(trin|step)\s*\d+/i.test(l)){push();continue;}
+    if(!numbered&&/[.!]$/.test(cur.trim())&&/^[A-ZÆØÅ]/.test(l))push();/* a finished sentence followed by a new one starting on its own line = next step */
     cur+=(cur&&/-$/.test(cur)?"":" ")+l.replace(/-$/,cur?"-":"");}
   push();
-  return {title,servings:sv?+(sv[2]||sv[1]):4,time:tm?(tm[1]+(/^t/i.test(tm[2])?" t":" min")):"",description:"",
-    ingredients:ings.filter(i=>i.name&&i.name.length>1).slice(0,80),steps:steps.slice(0,40),tags:[],source:source||"",createdAt:Date.now(),image:""};}
+  const hay=title+" "+ings.map(i=>i.name).join(" ");const tags=[];TAGS.forEach(([re,t])=>{if(re.test(hay)&&!tags.includes(t))tags.push(t);});
+  const drink=ings.filter(i=>/^(cl|ml)$/.test(i.unit)).length>=2&&ings.length<=12||tags.includes("Drinks");if(drink&&!tags.includes("Drinks"))tags.push("Drinks");
+  return {meals:drink?["Drinks"]:undefined,title:/^[^a-zæøå]*$/.test(title)&&title.length>3?title[0]+title.slice(1).toLowerCase():title,servings:sv?+(sv[2]||sv[1]):(drink?1:4),time:tm?(tm[1]+(/^t/i.test(tm[2])?" t":" min")):"",description:"",
+    ingredients:ings.filter(i=>i.name&&i.name.length>1).slice(0,80),steps:steps.slice(0,40),tags:tags.slice(0,3),source:source||"",createdAt:Date.now(),image:""};}
 
 /* ---------- screenshots -> text (tekstgenkendelse på telefonen med Tesseract.js) ---------- */
 let tessP=null;
 function loadTesseract(){if(window.Tesseract)return Promise.resolve(window.Tesseract);
   if(!tessP)tessP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=()=>window.Tesseract?res(window.Tesseract):rej(new Error("tekstgenkendelsen kunne ikke indlæses"));s.onerror=()=>{tessP=null;rej(new Error("tekstgenkendelsen kunne ikke hentes – tjek forbindelsen"));};document.head.appendChild(s);});
   return tessP;}
+/* make screenshots easier to read: grey, larger, dark text on light background, more contrast */
+async function prepImage(file){try{const bmp=await createImageBitmap(file);const sc=bmp.width<1400?2:1;
+  const cv=document.createElement("canvas");cv.width=bmp.width*sc;cv.height=bmp.height*sc;const x=cv.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(bmp,0,0,cv.width,cv.height);
+  const d=x.getImageData(0,0,cv.width,cv.height),p=d.data;let sum=0;const n=p.length/4;
+  for(let i=0;i<p.length;i+=4){const g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];p[i]=g;sum+=g;}
+  const dark=sum/n<128;
+  for(let i=0;i<p.length;i+=4){let g=p[i];if(dark)g=255-g;g=Math.max(0,Math.min(255,(g-128)*1.6+150));p[i]=p[i+1]=p[i+2]=g;}
+  x.putImageData(d,0,0);return cv;}catch(e){return file;}}
 async function textFromImages(files,progress){
   const T=await loadTesseract();if(progress)progress("Gør tekstgenkendelsen klar…");let cur=0;
   const w=await T.createWorker("dan",1,{logger:m=>{if(progress&&m.status==="recognizing text")progress("Læser billede "+(cur+1)+" af "+files.length+"… "+Math.round((m.progress||0)*100)+" %");}});
   const out=[];
-  try{for(;cur<files.length;cur++){if(progress)progress("Læser billede "+(cur+1)+" af "+files.length+"…");const r=await w.recognize(files[cur]);out.push(r.data.text||"");}}
+  try{for(;cur<files.length;cur++){if(progress)progress("Læser billede "+(cur+1)+" af "+files.length+"…");const r=await w.recognize(await prepImage(files[cur]));out.push(r.data.text||"");}}
   finally{try{await w.terminate();}catch(e){}}
   return out.join("\n\n");}
 window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages};
