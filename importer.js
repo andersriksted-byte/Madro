@@ -262,7 +262,7 @@ async function importRecipe(url,progress){
   catch(e){first=e;}
   if(!r){/* siden kunne ikke hentes eller læses: lad Gemini hente siden og læse opskriften */
     try{r=await recipeFromUrlAI(url,progress);}
-    catch(e2){console.warn("AI-hentning fejlede",e2);throw first;}}
+    catch(e2){console.warn("AI-hentning fejlede",e2);throw new Error("AI: "+String((e2&&e2.message)||e2).slice(0,110)+" · "+String((first&&first.message)||first));}}
   else await localize(r,progress);
   if(r.image){if(progress)progress("Henter billedet…");const orig=r.image;try{const b=await viaProxy(orig,"blob",15000);r.image=(await shrink(b))||orig;}catch(e){r.image=orig;}}
   if(!r.nutrition)delete r.nutrition;
@@ -351,7 +351,7 @@ async function textFromImages(files,progress){
   return out.join("\n\n");}
 
 /* ---------- screenshots -> recipe with Gemini (Firebase AI Logic, gratisniveau) ---------- */
-const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-2.5-flash"];
+const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3-flash","gemini-flash-latest","gemini-2.5-flash"];
 let aiP=null;
 function loadAI(){if(!aiP)aiP=(async()=>{const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.apiKey)throw new Error("ingen Firebase-opsætning");
   const A=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app.js");const I=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-ai.js");
@@ -366,13 +366,13 @@ Regler: Skriv alt på dansk (oversæt hvis nødvendigt) og opfind intet – kun 
 async function recipeFromImagesAI(files,progress){
   if(progress)progress("Gør klar…");const {I,ai}=await loadAI();
   const parts=[];for(let i=0;i<files.length;i++){if(progress)progress("Forbereder billede "+(i+1)+" af "+files.length+"…");parts.push(await imgPart(files[i]));}
-  parts.push({text:AI_PROMPT});let last=null;
+  parts.push({text:AI_PROMPT});let last=null;const errs=[];
   for(const m of AI_MODELS){try{if(progress)progress("Læser opskriften…");
       const model=I.getGenerativeModel(ai,{model:m,generationConfig:{responseMimeType:"application/json",temperature:0.1}});
       const res=await model.generateContent(parts);let t=res.response.text().trim().replace(/^```(?:json)?\s*/i,"").replace(/```$/,"");
       const j=JSON.parse(t);return normAI(j);}
-    catch(e){last=e;const msg=String(e&&e.message||e);if(!/not found|404|not supported|unavailable|503|overloaded/i.test(msg))break;}}
-  throw last||new Error("ukendt fejl");}
+    catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
+  throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
 function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)$/;
   const ings=(Array.isArray(j.ingredients)?j.ingredients:[]).map(i=>({group:String(i.group||""),amount:(i.amount===null||i.amount===""||i.amount===undefined||isNaN(+i.amount))?null:+i.amount,unit:U.test(String(i.unit||"").toLowerCase())?String(i.unit).toLowerCase():"",name:String(i.name||"").trim(),note:String(i.note||"").trim()})).filter(i=>i.name);
   const drink=!!j.isDrink;const tags=(Array.isArray(j.tags)?j.tags:[]).map(String).slice(0,3);if(drink&&!tags.includes("Drinks"))tags.push("Drinks");
@@ -380,7 +380,7 @@ function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)
     ingredients:ings,steps:(Array.isArray(j.steps)?j.steps:[]).map(s=>String(s).trim()).filter(Boolean),tags,meals:drink?["Drinks"]:undefined,source:"",createdAt:Date.now(),image:""};}
 
 async function recipeFromUrlAI(url,progress){
-  if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;
+  if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;const errs=[];
   const prompt="Hent siden "+url+" og læs opskriften på den. Returnér KUN JSON (ingen forklaring, ingen ```), med disse felter:\n"+
     AI_PROMPT.split("\n").slice(1).join("\n").replace("kun det der står på billederne","kun det der står på siden").replace("Ignorér menuer, reklamer, klokkeslæt og knapper.","Ignorér menuer, reklamer og kommentarer.")+
     '\nTilføj også feltet "image": den fulde URL til opskriftens hovedbillede (og:image) eller "". Har siden ingen opskrift, så returnér {"error":"ingen opskrift"}.';
@@ -392,7 +392,7 @@ async function recipeFromUrlAI(url,progress){
       const r=normAI(j);r.source=url;
       if(/^https?:\/\//.test(j.image||"")){if(progress)progress("Henter billedet…");try{const bl=await viaProxy(j.image,"blob",15000);r.image=(await shrink(bl))||j.image;}catch(e){r.image=j.image;}}
       return r;}
-    catch(e){last=e;const msg=String(e&&e.message||e);if(!/not found|404|not supported|unavailable|503|overloaded/i.test(msg))break;}}
-  throw last||new Error("ukendt fejl");}
+    catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
+  throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
 window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages,recipeFromImagesAI};
 })();

@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1798215690";</script>
-<script src="config.js?v=1798215690"></script>
-<script src="importer.js?v=1798215690"></script>
-<script src="shim.js?v=1798215690"></script>
+<script>window.__appVersion="1798215959";</script>
+<script src="config.js?v=1798215959"></script>
+<script src="importer.js?v=1798215959"></script>
+<script src="shim.js?v=1798215959"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2658,7 +2658,7 @@ $("#impShots").addEventListener("change",async e=>{
   try{let r=null,aiErr=null;
     if(M.recipeFromImagesAI){try{r=await M.recipeFromImagesAI(files,t=>job.step(t));}catch(e){aiErr=e;console.warn("AI-læsning fejlede",e);}}
     if(!r||!r.ingredients.length){/* reserve: telefonens egen tekstgenkendelse */
-      if(aiErr)job.step("Læser med telefonens tekstgenkendelse i stedet…");
+      if(aiErr){job.step("Læser med telefonens tekstgenkendelse i stedet…");setTimeout(()=>toast("AI kunne ikke læse billederne: "+String(aiErr&&aiErr.message||aiErr).slice(0,160)),600);}
       const text=await M.textFromImages(files,t=>job.step(t));r=M.recipeFromText(text,"");}
     if(/^https?:\/\//i.test(url))r.source=url;if(impImage)r.image=impImage;
     if(!r.ingredients.length&&!r.steps.length)throw new Error("Jeg kunne ikke læse en opskrift på billederne. Tag skærmbilleder, hvor teksten er skarp og ikke dækket af reklamer.");
