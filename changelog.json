@@ -1,5 +1,13 @@
 [
  {
+  "v": "1798215316",
+  "date": "2026-12-25",
+  "new": [
+   "Screenshots af opskrifter læses nu af Googles AI (Gemini), som forstår opskriften og giver langt færre fejl. Virker det ikke, bruges telefonens egen tekstgenkendelse som før."
+  ],
+  "fixed": []
+ },
+ {
   "v": "1798210263",
   "date": "2026-12-25",
   "new": [

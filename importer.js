@@ -345,5 +345,34 @@ async function textFromImages(files,progress){
   try{for(;cur<files.length;cur++){if(progress)progress("Læser billede "+(cur+1)+" af "+files.length+"…");const r=await w.recognize(await prepImage(files[cur]));out.push(r.data.text||"");}}
   finally{try{await w.terminate();}catch(e){}}
   return out.join("\n\n");}
-window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages};
+
+/* ---------- screenshots -> recipe with Gemini (Firebase AI Logic, gratisniveau) ---------- */
+const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-2.5-flash"];
+let aiP=null;
+function loadAI(){if(!aiP)aiP=(async()=>{const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.apiKey)throw new Error("ingen Firebase-opsætning");
+  const A=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app.js");const I=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-ai.js");
+  const app=A.getApps().find(a=>a.name==="madro-ai")||A.initializeApp(cfg,"madro-ai");return {I,ai:I.getAI(app,{backend:new I.GoogleAIBackend()})};})().catch(e=>{aiP=null;throw e;});
+  return aiP;}
+async function imgPart(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+  return {inlineData:{mimeType:"image/jpeg",data:cv.toDataURL("image/jpeg",0.85).split(",")[1]}};}
+const AI_PROMPT=`Billederne er skærmbilleder af én opskrift (evt. over flere billeder, i rækkefølge). Læs dem og returnér KUN JSON:
+{"title":string,"servings":number,"time":string,"description":string,"ingredients":[{"group":string,"amount":number|null,"unit":string,"name":string,"note":string}],"steps":[string],"tags":[string],"isDrink":boolean}
+Regler: Skriv alt på dansk (oversæt hvis nødvendigt) og opfind intet – kun det der står på billederne. Ignorér menuer, reklamer, klokkeslæt og knapper. unit er en af g, kg, dl, l, cl, ml, spsk, tsk, stk, fed, dåse, bundt, knsp eller "". Omregn cups/oz/lb/°F til dl/g/°C. name er varen som man køber den; tilberedning (hakket, revet) i note. group er undergruppens navn (fx "Marinade") eller "". amount er et tal med punktum (½ = 0.5). servings: står det ikke, så 4 (1 for drinks). time fx "30 min" eller "". description: 1 sætning med dine egne ord. steps: ét trin pr. punkt, hele sætninger. tags: 1-3 korte danske tags.`;
+async function recipeFromImagesAI(files,progress){
+  if(progress)progress("Gør klar…");const {I,ai}=await loadAI();
+  const parts=[];for(let i=0;i<files.length;i++){if(progress)progress("Forbereder billede "+(i+1)+" af "+files.length+"…");parts.push(await imgPart(files[i]));}
+  parts.push({text:AI_PROMPT});let last=null;
+  for(const m of AI_MODELS){try{if(progress)progress("Læser opskriften…");
+      const model=I.getGenerativeModel(ai,{model:m,generationConfig:{responseMimeType:"application/json",temperature:0.1}});
+      const res=await model.generateContent(parts);let t=res.response.text().trim().replace(/^```(?:json)?\s*/i,"").replace(/```$/,"");
+      const j=JSON.parse(t);return normAI(j);}
+    catch(e){last=e;const msg=String(e&&e.message||e);if(!/not found|404|not supported|unavailable|503|overloaded/i.test(msg))break;}}
+  throw last||new Error("ukendt fejl");}
+function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)$/;
+  const ings=(Array.isArray(j.ingredients)?j.ingredients:[]).map(i=>({group:String(i.group||""),amount:(i.amount===null||i.amount===""||i.amount===undefined||isNaN(+i.amount))?null:+i.amount,unit:U.test(String(i.unit||"").toLowerCase())?String(i.unit).toLowerCase():"",name:String(i.name||"").trim(),note:String(i.note||"").trim()})).filter(i=>i.name);
+  const drink=!!j.isDrink;const tags=(Array.isArray(j.tags)?j.tags:[]).map(String).slice(0,3);if(drink&&!tags.includes("Drinks"))tags.push("Drinks");
+  return {title:String(j.title||"Uden titel").trim(),servings:+j.servings||(drink?1:4),time:String(j.time||""),description:String(j.description||""),
+    ingredients:ings,steps:(Array.isArray(j.steps)?j.steps:[]).map(s=>String(s).trim()).filter(Boolean),tags,meals:drink?["Drinks"]:undefined,source:"",createdAt:Date.now(),image:""};}
+window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages,recipeFromImagesAI};
 })();

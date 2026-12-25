@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1798210263";</script>
-<script src="config.js?v=1798210263"></script>
-<script src="importer.js?v=1798210263"></script>
-<script src="shim.js?v=1798210263"></script>
+<script>window.__appVersion="1798215316";</script>
+<script src="config.js?v=1798215316"></script>
+<script src="importer.js?v=1798215316"></script>
+<script src="shim.js?v=1798215316"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1423,8 +1423,7 @@ body.wv-on .toast{z-index:210}
       </div>
       <div class="web-only shots-row">
         <label class="btn plain" for="impShots">📷 Fra screenshots</label><input type="file" id="impShots" accept="image/*" multiple hidden>
-        <span class="small muted">Tag skærmbilleder af opskriften (ingredienser og fremgangsmåde) og vælg dem her. Du retter til, inden den gemmes.</span>
-        <span class="small muted"><b>Mest præcist på iPhone:</b> Åbn skærmbilledet i Fotos, hold fingeren på teksten, tryk <b>Vælg alle</b> → <b>Kopiér</b>, og sæt teksten ind i feltet nedenfor.</span>
+        <span class="small muted">Tag skærmbilleder af opskriften (ingredienser og fremgangsmåde) og vælg dem her. Billederne læses af Googles AI (Gemini), og du retter til, inden den gemmes.</span>
       </div>
       <div>
         <label class="lbl" for="impText">Opskriftens tekst (indsæt, så går Claude i gang)</label>
@@ -2655,12 +2654,16 @@ function impJob(st){
 $("#impShots").addEventListener("change",async e=>{
   const files=[...e.target.files||[]].filter(f=>/^image\//.test(f.type||"image/"));e.target.value="";if(!files.length)return;
   const st=$("#impStatus");const M=window.MadroImporter;if(!M||!M.textFromImages){st.textContent="Screenshots kan kun læses i web-versionen af Madro.";return;}
-  const url=$("#impUrl").value.trim();const job=impJob(st);job.step("Henter tekstgenkendelsen…");
-  try{const text=await M.textFromImages(files,t=>job.step(t));
-    const r=M.recipeFromText(text,/^https?:\/\//i.test(url)?url:"");if(impImage)r.image=impImage;
+  const url=$("#impUrl").value.trim();const job=impJob(st);job.step("Læser billederne…");
+  try{let r=null,aiErr=null;
+    if(M.recipeFromImagesAI){try{r=await M.recipeFromImagesAI(files,t=>job.step(t));}catch(e){aiErr=e;console.warn("AI-læsning fejlede",e);}}
+    if(!r||!r.ingredients.length){/* reserve: telefonens egen tekstgenkendelse */
+      if(aiErr)job.step("Læser med telefonens tekstgenkendelse i stedet…");
+      const text=await M.textFromImages(files,t=>job.step(t));r=M.recipeFromText(text,"");}
+    if(/^https?:\/\//i.test(url))r.source=url;if(impImage)r.image=impImage;
     if(!r.ingredients.length&&!r.steps.length)throw new Error("Jeg kunne ikke læse en opskrift på billederne. Tag skærmbilleder, hvor teksten er skarp og ikke dækket af reklamer.");
     job.step("Klar");
-    const go=()=>{$("#impUrl").value="";$("#impText").value="";impImage="";showImpImage();$("#importBox").style.display="none";st.textContent="";openEditor(null,r);toast("Tjek opskriften, og ret det, telefonen har læst forkert");};
+    const go=()=>{$("#impUrl").value="";$("#impText").value="";impImage="";showImpImage();$("#importBox").style.display="none";st.textContent="";openEditor(null,r);toast("Tjek opskriften, og ret det, der er læst forkert");};
     if(job.done(r.title,go,"Opskriften er læst – tjek den"))return;go();
   }catch(err){const m=(err&&err.message)||"Billederne kunne ikke læses.";if(!job.fail(m))st.textContent=m;}
 });
