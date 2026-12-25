@@ -256,10 +256,14 @@ async function localize(r,progress){
 
 /* fetch + parse one link; returns a recipe object ready for Firestore, or throws */
 async function importRecipe(url,progress){
-  const html=await viaProxy(url,"text",15000,progress);if(progress)progress("Læser opskriften…");
-  const r=recipeFromHTML(html,url);
-  if(!r)throw new Error("Siden har ingen opskrift, appen kan læse");
-  await localize(r,progress);
+  let r=null,first=null;
+  try{const html=await viaProxy(url,"text",15000,progress);if(progress)progress("Læser opskriften…");
+    r=recipeFromHTML(html,url);if(!r)throw new Error("Siden har ingen opskrift, appen kan læse");}
+  catch(e){first=e;}
+  if(!r){/* siden kunne ikke hentes eller læses: lad Gemini hente siden og læse opskriften */
+    try{r=await recipeFromUrlAI(url,progress);}
+    catch(e2){console.warn("AI-hentning fejlede",e2);throw first;}}
+  else await localize(r,progress);
   if(r.image){if(progress)progress("Henter billedet…");const orig=r.image;try{const b=await viaProxy(orig,"blob",15000);r.image=(await shrink(b))||orig;}catch(e){r.image=orig;}}
   if(!r.nutrition)delete r.nutrition;
   return r;
@@ -374,5 +378,21 @@ function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)
   const drink=!!j.isDrink;const tags=(Array.isArray(j.tags)?j.tags:[]).map(String).slice(0,3);if(drink&&!tags.includes("Drinks"))tags.push("Drinks");
   return {title:String(j.title||"Uden titel").trim(),servings:+j.servings||(drink?1:4),time:String(j.time||""),description:String(j.description||""),
     ingredients:ings,steps:(Array.isArray(j.steps)?j.steps:[]).map(s=>String(s).trim()).filter(Boolean),tags,meals:drink?["Drinks"]:undefined,source:"",createdAt:Date.now(),image:""};}
+
+async function recipeFromUrlAI(url,progress){
+  if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;
+  const prompt="Hent siden "+url+" og læs opskriften på den. Returnér KUN JSON (ingen forklaring, ingen ```), med disse felter:\n"+
+    AI_PROMPT.split("\n").slice(1).join("\n").replace("kun det der står på billederne","kun det der står på siden").replace("Ignorér menuer, reklamer, klokkeslæt og knapper.","Ignorér menuer, reklamer og kommentarer.")+
+    '\nTilføj også feltet "image": den fulde URL til opskriftens hovedbillede (og:image) eller "". Har siden ingen opskrift, så returnér {"error":"ingen opskrift"}.';
+  for(const m of AI_MODELS){try{
+      const model=I.getGenerativeModel(ai,{model:m,tools:[{urlContext:{}}],generationConfig:{temperature:0.1}});
+      const res=await model.generateContent(prompt);const t=res.response.text();const a=t.indexOf("{"),b=t.lastIndexOf("}");
+      if(a<0||b<a)throw new Error("intet svar");const j=JSON.parse(t.slice(a,b+1));
+      if(j.error||!(j.ingredients||[]).length)throw new Error("AI fandt ingen opskrift på siden");
+      const r=normAI(j);r.source=url;
+      if(/^https?:\/\//.test(j.image||"")){if(progress)progress("Henter billedet…");try{const bl=await viaProxy(j.image,"blob",15000);r.image=(await shrink(bl))||j.image;}catch(e){r.image=j.image;}}
+      return r;}
+    catch(e){last=e;const msg=String(e&&e.message||e);if(!/not found|404|not supported|unavailable|503|overloaded/i.test(msg))break;}}
+  throw last||new Error("ukendt fejl");}
 window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages,recipeFromImagesAI};
 })();

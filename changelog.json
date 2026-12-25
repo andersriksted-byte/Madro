@@ -1,5 +1,13 @@
 [
  {
+  "v": "1798215690",
+  "date": "2026-12-25",
+  "new": [
+   "Sider, der spærrer for at hente opskrifter (fx Gourministeriet), læses nu af Googles AI i stedet – så kan du bare indsætte linket. Links, der fejlede før, kan du hente igen med \"Prøv igen\" i Kogebogen."
+  ],
+  "fixed": []
+ },
+ {
   "v": "1798215316",
   "date": "2026-12-25",
   "new": [
