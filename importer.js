@@ -157,7 +157,7 @@ function microdata(doc){
 }
 /* pages without schema.org: find the "Ingredients" and "Method" headings and read the lists after them */
 const ING_H=/^\s*(ingredients?|ingredienser|ingredienserne|du skal bruge|zutaten|ingrédients|ingredientes|ingredienti|ingrediënten)\b/i;
-const STEP_H=/^\s*(instructions?|method|directions|how to make|preparation|steps|fremgangsmåde|sådan gør du|tilberedning|zubereitung|anleitung|préparation|preparación|preparazione|bereiding)\b/i;
+const STEP_H=/^\s*(instructions?|method|directions|how to make|preparation|steps|fremgangsmåde|fremgangsmaade|sådan gør du|sådan laver du|gør sådan|metode|tilberedning|zubereitung|anleitung|préparation|preparación|preparazione|bereiding)\b/i;
 function rowsAfter(h,stopRe){
   const out=[];let el=h;const walker=h.ownerDocument.createTreeWalker(h.ownerDocument.body,1);walker.currentNode=h;let n=0;
   while((el=walker.nextNode())&&n<400){n++;
@@ -270,7 +270,12 @@ const GROUP_H=/^(til\s|marinade|dressing|sauce|salat|topping|dej|fyld|creme|glas
 const NOISE=/^(gem|del|print|udskriv|premium|log ind|annonce|reklame|læs mere|kommentar|bedøm|\d+\s*kommentarer)\b/i;
 const AMT0=/^\s*(\d|[½¼¾⅓⅔⅛])/;
 /* OCR noise: bullets read as letters ("e 2 cl", "0 2 cl", "o 1 tsk"), stray marks at the end ("y Vs", "rr = ki", "-") and lone brackets */
-function cleanOcrLine(l){
+/* OCR misreads: "£" for g, "|" for l, digits inside words; words in CAPITALS or mixed letters/digits are usually garbage */
+function fixOcrChars(l){return l.replace(/(\d)\s*£/g,"$1 g").replace(/£/g,"g").replace(/\|/g,"l").replace(/\b([a-zæøå]+)0([a-zæøå]+)\b/gi,"$1o$2").replace(/\b([a-zæøå]+)1([a-zæøå]+)\b/gi,"$1l$2");}
+function looksGarbled(name){const w=(name||"").split(/\s+/).filter(Boolean);if(!w.length)return true;
+  const bad=w.filter(t=>(/^[A-ZÆØÅ]{2,}$/.test(t)&&t.length<=4)||/[a-zæøå][0-9]/i.test(t)||/[a-zæøå][A-ZÆØÅ]/.test(t)||/^[^a-zæøå]+$/i.test(t)&&!/^[\d.,]+$/.test(t)).length;
+  return bad*2>=w.length;}
+function cleanOcrLine(l){l=fixOcrChars(l);
   l=l.replace(/^[\s•·*▪◦●○■□✓✔»«°©@>~=–—-]+/,"");
   l=l.replace(/^(?:[eEoOcC0@®]|[eo]\.)\s+(?=\d|[½¼¾⅓⅔⅛])/,"");
   for(let i=0;i<4;i++){const m=/\s+(\S{1,2}|\S*[=|~_<>{}\[\]\\/]\S*|[-–—.,:;]+)$/.exec(l);if(!m)break;const t=m[1];
@@ -285,9 +290,9 @@ function recipeFromText(text,source){
   const ii=lines.findIndex(l=>ING_H.test(l)&&l.length<40), si=lines.findIndex((l,i)=>i>ii&&STEP_H.test(l)&&l.length<40);
   let ingL=[],stepL=[],head=[];
   if(ii>=0){head=lines.slice(0,ii);ingL=lines.slice(ii+1,si>ii?si:undefined);stepL=si>ii?lines.slice(si+1):[];
-    if(si<0){/* no step heading: ingredients run until the first long sentence */const k=ingL.findIndex(l=>l.length>70&&!AMT0.test(l));if(k>=0){stepL=ingL.slice(k);ingL=ingL.slice(0,k);}}}
+    if(si<0){/* no step heading: ingredients run until the first long sentence */const k=ingL.findIndex(l=>!AMT0.test(l)&&(l.length>70||(l.split(/\s+/).length>=6&&/[a-zæøå]/.test(l))));if(k>=0){stepL=ingL.slice(k);ingL=ingL.slice(0,k);}}}
   else{/* no headings: lines starting with an amount are ingredients, long lines are steps */
-    for(const l of nonEmpty){if(AMT0.test(l)&&l.length<80)ingL.push(l);else if(l.length>50)stepL.push(l);else if(!ingL.length)head.push(l);}}
+    for(const l of nonEmpty){if(AMT0.test(l)&&l.length<80&&!stepL.length)ingL.push(l);else if(l.length>50||l.split(/\s+/).length>=6||stepL.length)stepL.push(l);else if(!ingL.length)head.push(l);}}
   // title: first short line before the ingredients that isn't a number/time line
   const cand=head.filter(l=>l&&l.length>2&&l.length<80&&!NOISE.test(l)&&!/^\d+\s*(min|pers|time|t\b)/i.test(l)&&!/^(af|by)\s/i.test(l)&&/[a-zæøå]{3}/i.test(l)&&!/^\S+\.(dk|com|se|no|de|net|org)\b/i.test(l)&&!/\d{1,2}[.:]\d{2}/.test(l));
   const title=(cand.find(l=>l.split(/\s+/).length>=2)||cand[0]||"Uden titel").replace(/[.:]$/,"");
@@ -296,12 +301,14 @@ function recipeFromText(text,source){
   const tm=/(\d+)\s*(min(?:utter)?|timer?|t\.)\b/i.exec(head.join(" ")+" "+all.slice(0,600));
   // ingredients: join wrapped lines, keep sub-group headings
   const ings=[];let group="";let prev=null;
-  for(let l of ingL){l=cleanOcrLine(l);if(!l||NOISE.test(l))continue;
+  for(let l of ingL){const l0=l.replace(/^[^a-zæøå]*\d*\s*(?:g|kg|dl|cl|ml|l|tsk|spsk|stk\.?|fed)?\s+/i,"");l=cleanOcrLine(l);if(!l||NOISE.test(l))continue;
+    if(l0&&looksGarbled(l0.replace(/[(),.]/g," ")))continue;
     if(!/[a-zæøå]{2}/i.test(l.replace(/^[\d.,\/½¼¾⅓⅔⅛\s-]+/,"")))continue;/* only an amount, no ingredient (text the OCR couldn't read) */
     if(/:$/.test(l)&&l.length<40&&!AMT0.test(l)){group=l.replace(/:$/,"").trim();group=group[0].toUpperCase()+group.slice(1);continue;}
     if(!AMT0.test(l)&&l.length<30&&GROUP_H.test(l)&&!/\b(og|salt|peber)\b/i.test(l)){group=l[0].toUpperCase()+l.slice(1);continue;}
     if(prev&&(/[,(]$/.test(prev.raw)||(/^[a-zæøå]/.test(l)&&/\b(og|eller|i|til|evt\.?)$/i.test(prev.raw)))){prev.raw+=" "+l;Object.assign(prev,parseIngredient(prev.raw,prev.group));continue;}
-    const it=parseIngredient(l,group);it.raw=l;ings.push(it);prev=it;}
+    if(prev&&!AMT0.test(l)&&prev.amount==null&&/^[a-zæøå]+$/.test(l)&&l.length<15){prev.raw+=" "+l;Object.assign(prev,parseIngredient(prev.raw,prev.group));continue;}/* "Salt og friskkværnet" + "peber" */
+    const it=parseIngredient(l,group);if(looksGarbled(it.name))continue;it.raw=l;ings.push(it);prev=it;}
   ings.forEach(i=>delete i.raw);
   // steps: numbered lines start a new step, otherwise blank lines separate them; OCR line breaks inside a step are joined
   const steps=[];let cur="";
@@ -329,7 +336,7 @@ async function prepImage(file){try{const bmp=await createImageBitmap(file);const
   const d=x.getImageData(0,0,cv.width,cv.height),p=d.data;let sum=0;const n=p.length/4;
   for(let i=0;i<p.length;i+=4){const g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];p[i]=g;sum+=g;}
   const dark=sum/n<128;
-  for(let i=0;i<p.length;i+=4){let g=p[i];if(dark)g=255-g;g=Math.max(0,Math.min(255,(g-128)*1.6+150));p[i]=p[i+1]=p[i+2]=g;}
+  for(let i=0;i<p.length;i+=4){let g=p[i];if(dark)g=255-g;g=Math.max(0,Math.min(255,(g-140)*1.35+150));p[i]=p[i+1]=p[i+2]=g;}
   x.putImageData(d,0,0);return cv;}catch(e){return file;}}
 async function textFromImages(files,progress){
   const T=await loadTesseract();if(progress)progress("Gør tekstgenkendelsen klar…");let cur=0;

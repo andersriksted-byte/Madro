@@ -1,5 +1,15 @@
 [
  {
+  "v": "1798210263",
+  "date": "2026-12-25",
+  "new": [
+   "Tip under \"Fra screenshots\": På iPhone kan du kopiere teksten direkte fra skærmbilledet i Fotos og sætte den ind – det giver færrest fejl."
+  ],
+  "fixed": [
+   "Opskrifter fra screenshots: ulæselige linjer sorteres fra, \"£\" læses som g, ingredienser delt over to linjer samles, og fremgangsmåden blandes ikke længere ind i ingredienserne."
+  ]
+ },
+ {
   "v": "1797099483",
   "date": "2026-12-12",
   "new": [],
