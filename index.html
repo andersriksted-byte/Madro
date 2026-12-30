@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1798626017";</script>
-<script src="config.js?v=1798626017"></script>
-<script src="importer.js?v=1798626017"></script>
-<script src="shim.js?v=1798626017"></script>
+<script>window.__appVersion="1798626182";</script>
+<script src="config.js?v=1798626182"></script>
+<script src="importer.js?v=1798626182"></script>
+<script src="shim.js?v=1798626182"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1145,10 +1145,10 @@ html.sheet-open.sheet-tabs .sheet{max-height:calc(100dvh - var(--tabh,68px) - 28
 .st-rm{position:absolute;bottom:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
 .st-ico{display:inline-grid;place-items:center;width:72px;height:30px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:2px 4px}.st-ico img{max-width:100%;max-height:24px;object-fit:contain}
 .shots-row{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
-.sl-qty{flex:none;position:relative;display:inline-block;height:36px}
-.sl-qty .q-ghost{visibility:hidden}
-.sl-qty .q-wrap{position:absolute;left:0;top:0;display:flex;align-items:center;height:36px;border-radius:18px;overflow:hidden;z-index:1;transition:box-shadow .2s}
-.sl-qty.open .q-wrap{z-index:5;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.sl-qty{flex:none;display:inline-block;height:36px}
+.sl-qty .q-wrap{display:flex;align-items:center;height:36px;border-radius:18px;overflow:hidden}
+.sl-qty.open .q-wrap{background:color-mix(in srgb,var(--good) 14%,transparent)}
+.sl-item:has(.sl-qty.open) .sl-main{min-width:56px}
 .sl-qty .q-n{min-width:36px;height:36px;padding:0 8px;display:grid;grid-auto-flow:column;align-items:baseline;justify-content:center;gap:2px;place-content:center;border-radius:18px;background:var(--good);color:#fff;font:700 15px/1 system-ui,sans-serif;cursor:pointer}
 .sl-qty .q-n small{font-size:11px;font-weight:600;opacity:.9}
 .sl-qty button{width:0;height:36px;padding:0;border:0;background:none;color:var(--ink);font:700 20px/1 system-ui,sans-serif;opacity:0;transition:width .2s,opacity .2s;cursor:pointer}
@@ -4288,7 +4288,7 @@ function renderShop(){setTimeout(shopBadge,0);
     const pct=anyO?'<span class="sl-pct" title="Tilbud i '+esc(anyO.store)+'" aria-label="På tilbud i '+esc(anyO.store)+'">%</span>':'';
     const qa=it.amount!=null&&!isNaN(it.amount)?Number(it.amount):1,qu=unitShort(it.unit);
     const qtxt=esc(fmtAmt(qa))+(qu?'<small>'+esc(qu)+'</small>':'');
-    const qty='<span class="sl-qty'+(qtyOpen===it.id?" open":"")+'" data-qty="'+esc(it.id)+'"><b class="q-n q-ghost num" aria-hidden="true">'+qtxt+'</b><span class="q-wrap"><button type="button" class="q-dec" data-qdec="'+esc(it.id)+'" aria-label="Færre '+esc(it.name)+'" tabindex="-1">−</button><b class="q-n num" role="button" tabindex="0" aria-label="Antal '+esc(it.name)+': '+esc(fmtAmt(qa)+(qu?" "+qu:""))+'. Tryk for at ændre">'+qtxt+'</b><button type="button" class="q-inc" data-qinc="'+esc(it.id)+'" aria-label="Flere '+esc(it.name)+'" tabindex="-1">+</button></span></span>';
+    const qty='<span class="sl-qty'+(qtyOpen===it.id?" open":"")+'" data-qty="'+esc(it.id)+'"><span class="q-wrap"><button type="button" class="q-dec" data-qdec="'+esc(it.id)+'" aria-label="Færre '+esc(it.name)+'" tabindex="-1">−</button><b class="q-n num" role="button" tabindex="0" aria-label="Antal '+esc(it.name)+': '+esc(fmtAmt(qa)+(qu?" "+qu:""))+'. Tryk for at ændre">'+qtxt+'</b><button type="button" class="q-inc" data-qinc="'+esc(it.id)+'" aria-label="Flere '+esc(it.name)+'" tabindex="-1">+</button></span></span>';
     return '<div class="sl-item'+(it.checked?" found":"")+(isRecentFound(it)?" just":"")+'">'+(it.checked?'':qty)+'<button type="button" class="sl-main" data-edit="'+esc(it.id)+'"><span class="sl-name">'+esc(it.name)+pct+'</span>'+(sub?'<span class="sl-sub num">'+esc(sub)+'</span>':'')+(badges.length?'<span class="sl-badges">'+badges.join("")+'</span>':'')+'</button><input type="checkbox" class="sl-cb" '+(it.checked?"checked":"")+' data-tog="'+esc(it.id)+'" aria-label="Fundet: '+esc(it.name)+'"></div>';
   };
   const active=state.shopping.filter(x=>!done(x));// just-found items keep their place for a few seconds
