@@ -1,5 +1,15 @@
 [
  {
+  "v": "1798625611",
+  "date": "2026-12-30",
+  "new": [
+   "Opskrifter fra screenshots får nu billedet af retten med, hvis det er på skærmbilledet."
+  ],
+  "fixed": [
+   "Billeder fra opskriftssider, der spærrer, hentes nu gennem en billedtjeneste, så de kommer med i Kogebogen."
+  ]
+ },
+ {
   "v": "1798620986",
   "date": "2026-12-30",
   "new": [],

@@ -210,6 +210,13 @@ function recipeFromHTML(html,url){
     video:videoOf(r),
     source:url,createdAt:Date.now(),nutrition:kcal?{kcal,protein:protein||0,fiber:fiber||0,source:"opskrift"}:null,image:img&&!/^data:/.test(img)?new URL(img,url).href:""};
 }
+/* hent et billede og gør det lille: først mellemstationerne, så billed-tjenesten images.weserv.nl, der må læses fra en webapp */
+async function fetchImage(url){
+  try{const b=await viaProxy(url,"blob",15000);const d=await shrink(b);if(d)return d;}catch(e){}
+  try{const w="https://images.weserv.nl/?url="+encodeURIComponent(url.replace(/^https?:\/\//,""))+"&w=720&h=720&fit=inside&output=jpg&q=72";
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);const r=await fetch(w,{signal:ctl.signal});clearTimeout(t);
+    if(r.ok){const d=await shrink(await r.blob());if(d)return d;}}catch(e){}
+  return "";}
 async function shrink(blob){try{const bmp=await createImageBitmap(blob);const sc=Math.min(1,720/Math.max(bmp.width,bmp.height));const cv=document.createElement("canvas");
   cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.72);}catch(e){return "";}}
 
@@ -264,7 +271,7 @@ async function importRecipe(url,progress){
     try{r=await recipeFromUrlAI(url,progress);}
     catch(e2){console.warn("AI-hentning fejlede",e2);throw new Error("AI: "+String((e2&&e2.message)||e2).slice(0,110)+" · "+String((first&&first.message)||first));}}
   else await localize(r,progress);
-  if(r.image){if(progress)progress("Henter billedet…");const orig=r.image;try{const b=await viaProxy(orig,"blob",15000);r.image=(await shrink(b))||orig;}catch(e){r.image=orig;}}
+  if(r.image){if(progress)progress("Henter billedet…");const orig=r.image;r.image=(await fetchImage(orig))||orig;}
   if(!r.nutrition)delete r.nutrition;
   return r;
 }
@@ -367,7 +374,12 @@ async function imgPart(file){const bmp=await createImageBitmap(file);const sc=Ma
   return {inlineData:{mimeType:"image/jpeg",data:cv.toDataURL("image/jpeg",0.85).split(",")[1]}};}
 const AI_PROMPT=`Billederne er skærmbilleder af én opskrift (evt. over flere billeder, i rækkefølge). Læs dem og returnér KUN JSON:
 {"title":string,"servings":number,"time":string,"description":string,"ingredients":[{"group":string,"amount":number|null,"unit":string,"name":string,"note":string}],"steps":[string],"tags":[string],"isDrink":boolean}
-Regler: Skriv alt på dansk (oversæt hvis nødvendigt) og opfind intet – kun det der står på billederne. Ignorér menuer, reklamer, klokkeslæt og knapper. unit er en af g, kg, dl, l, cl, ml, spsk, tsk, stk, fed, dåse, bundt, knsp eller "". Omregn cups/oz/lb/°F til dl/g/°C. name er varen som man køber den; tilberedning (hakket, revet) i note. group er undergruppens navn (fx "Marinade") eller "". amount er et tal med punktum (½ = 0.5). servings: står det ikke, så 4 (1 for drinks). time fx "30 min" eller "". description: 1 sætning med dine egne ord. steps: ét trin pr. punkt, hele sætninger. tags: 1-3 korte danske tags.`;
+Regler: Skriv alt på dansk (oversæt hvis nødvendigt) og opfind intet – kun det der står på billederne. Ignorér menuer, reklamer, klokkeslæt og knapper. unit er en af g, kg, dl, l, cl, ml, spsk, tsk, stk, fed, dåse, bundt, knsp eller "". Omregn cups/oz/lb/°F til dl/g/°C. name er varen som man køber den; tilberedning (hakket, revet) i note. group er undergruppens navn (fx "Marinade") eller "". amount er et tal med punktum (½ = 0.5). servings: står det ikke, så 4 (1 for drinks). time fx "30 min" eller "". description: 1 sætning med dine egne ord. steps: ét trin pr. punkt, hele sætninger. tags: 1-3 korte danske tags.
+Felt "photo": findes der et foto af den færdige ret på et af billederne, så {"image":<billedets nummer fra 0>,"box":[ymin,xmin,ymax,xmax] i 0-1000 af billedets højde og bredde, kun selve fotoet}, ellers null.`;
+async function cropPhoto(file,box){const [y0,x0,y1,x1]=box.map(v=>Math.max(0,Math.min(1000,+v||0))/1000);if(y1-y0<0.08||x1-x0<0.15)return "";
+  const bmp=await createImageBitmap(file);const sx=x0*bmp.width,sy=y0*bmp.height,sw=(x1-x0)*bmp.width,sh=(y1-y0)*bmp.height;
+  const sc=Math.min(1,720/Math.max(sw,sh));const cv=document.createElement("canvas");cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);
+  cv.getContext("2d").drawImage(bmp,sx,sy,sw,sh,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",0.72);}
 async function recipeFromImagesAI(files,progress){
   if(progress)progress("Gør klar…");const {I,ai}=await loadAI();
   const parts=[];for(let i=0;i<files.length;i++){if(progress)progress("Forbereder billede "+(i+1)+" af "+files.length+"…");parts.push(await imgPart(files[i]));}
@@ -375,7 +387,9 @@ async function recipeFromImagesAI(files,progress){
   for(const m of AI_MODELS){try{if(progress)progress("Læser opskriften…");
       const model=I.getGenerativeModel(ai,{model:m,generationConfig:{responseMimeType:"application/json",temperature:0.1}});
       const res=await model.generateContent(parts);let t=res.response.text().trim().replace(/^```(?:json)?\s*/i,"").replace(/```$/,"");
-      const j=JSON.parse(t);return normAI(j);}
+      const j=JSON.parse(t);const r=normAI(j);
+      try{const ph=j.photo;if(ph&&Array.isArray(ph.box)&&files[+ph.image||0]){if(progress)progress("Klipper billedet ud…");r.image=await cropPhoto(files[+ph.image||0],ph.box);}}catch(e){}
+      return r;}
     catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
   throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
 function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)$/;
@@ -387,7 +401,7 @@ function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)
 async function recipeFromUrlAI(url,progress){
   if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;const errs=[];
   const prompt="Hent siden "+url+" og læs opskriften på den. Returnér KUN JSON (ingen forklaring, ingen ```), med disse felter:\n"+
-    AI_PROMPT.split("\n").slice(1).join("\n").replace("kun det der står på billederne","kun det der står på siden").replace("Ignorér menuer, reklamer, klokkeslæt og knapper.","Ignorér menuer, reklamer og kommentarer.")+
+    AI_PROMPT.replace(/\nFelt "photo"[\s\S]*$/,"").split("\n").slice(1).join("\n").replace("kun det der står på billederne","kun det der står på siden").replace("Ignorér menuer, reklamer, klokkeslæt og knapper.","Ignorér menuer, reklamer og kommentarer.")+
     '\nTilføj også feltet "image": den fulde URL til opskriftens hovedbillede (og:image) eller "". Har siden ingen opskrift, så returnér {"error":"ingen opskrift"}.';
   for(const m of AI_MODELS){try{
       const model=I.getGenerativeModel(ai,{model:m,tools:[{urlContext:{}}],generationConfig:{temperature:0.1}});
@@ -395,7 +409,7 @@ async function recipeFromUrlAI(url,progress){
       if(a<0||b<a)throw new Error("intet svar");const j=JSON.parse(t.slice(a,b+1));
       if(j.error||!(j.ingredients||[]).length)throw new Error("AI fandt ingen opskrift på siden");
       const r=normAI(j);r.source=url;
-      if(/^https?:\/\//.test(j.image||"")){if(progress)progress("Henter billedet…");try{const bl=await viaProxy(j.image,"blob",15000);r.image=(await shrink(bl))||j.image;}catch(e){r.image=j.image;}}
+      if(/^https?:\/\//.test(j.image||"")){if(progress)progress("Henter billedet…");r.image=(await fetchImage(j.image))||"";}
       return r;}
     catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
   throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
