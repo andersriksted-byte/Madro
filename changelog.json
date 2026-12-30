@@ -1,5 +1,13 @@
 [
  {
+  "v": "1798620986",
+  "date": "2026-12-30",
+  "new": [],
+  "fixed": [
+   "Når du lukker en opskrift i Kogebogen, kommer du tilbage til samme sted og kan bladre videre derfra."
+  ]
+ },
+ {
   "v": "1798215690",
   "date": "2026-12-25",
   "new": [
