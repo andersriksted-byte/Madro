@@ -212,6 +212,7 @@ function recipeFromHTML(html,url){
 }
 /* hent et billede og gør det lille: først mellemstationerne, så billed-tjenesten images.weserv.nl, der må læses fra en webapp */
 async function fetchImage(url){
+  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),8000);const r=await fetch(url,{signal:ctl.signal});clearTimeout(t);if(r.ok){const d=await shrink(await r.blob());if(d)return d;}}catch(e){}
   try{const b=await viaProxy(url,"blob",15000);const d=await shrink(b);if(d)return d;}catch(e){}
   try{const w="https://images.weserv.nl/?url="+encodeURIComponent(url.replace(/^https?:\/\//,""))+"&w=720&h=720&fit=inside&output=jpg&q=72";
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);const r=await fetch(w,{signal:ctl.signal});clearTimeout(t);
@@ -398,6 +399,14 @@ function normAI(j){const U=/^(g|kg|dl|l|cl|ml|spsk|tsk|stk|fed|dåse|bundt|knsp)
   return {title:String(j.title||"Uden titel").trim(),servings:+j.servings||(drink?1:4),time:String(j.time||""),description:String(j.description||""),
     ingredients:ings,steps:(Array.isArray(j.steps)?j.steps:[]).map(s=>String(s).trim()).filter(Boolean),tags,meals:drink?["Drinks"]:undefined,source:"",createdAt:Date.now(),image:""};}
 
+/* WordPress-sider (fx Gourministeriet) har et åbent API med indlæggets hovedbillede, også når siden selv spærrer */
+async function wpImage(url){try{const u=new URL(url);const slug=u.pathname.split("/").filter(Boolean).pop();if(!slug)return "";
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),10000);
+  const r=await fetch(u.origin+"/wp-json/wp/v2/posts?slug="+encodeURIComponent(slug)+"&_embed=wp:featuredmedia&_fields=jetpack_featured_media_url,_links,_embedded",{signal:ctl.signal});clearTimeout(t);
+  if(!r.ok)return "";const j=await r.json();const p=Array.isArray(j)&&j[0];if(!p)return "";
+  const m=p._embedded&&p._embedded["wp:featuredmedia"]&&p._embedded["wp:featuredmedia"][0];
+  const sz=m&&m.media_details&&m.media_details.sizes;const pick=sz&&(sz.large||sz.medium_large||sz.full);
+  return (pick&&pick.source_url)||(m&&m.source_url)||p.jetpack_featured_media_url||"";}catch(e){return "";}}
 async function recipeFromUrlAI(url,progress){
   if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;const errs=[];
   const prompt="Hent siden "+url+" og læs opskriften på den. Returnér KUN JSON (ingen forklaring, ingen ```), med disse felter:\n"+
@@ -409,7 +418,10 @@ async function recipeFromUrlAI(url,progress){
       if(a<0||b<a)throw new Error("intet svar");const j=JSON.parse(t.slice(a,b+1));
       if(j.error||!(j.ingredients||[]).length)throw new Error("AI fandt ingen opskrift på siden");
       const r=normAI(j);r.source=url;
-      if(/^https?:\/\//.test(j.image||"")){if(progress)progress("Henter billedet…");r.image=(await fetchImage(j.image))||"";}
+      if(progress)progress("Henter billedet…");
+      const cand=[await wpImage(url),/^https?:\/\//.test(j.image||"")?j.image:""].filter(Boolean);
+      for(const c of cand){const d=await fetchImage(c);if(d){r.image=d;break;}}
+      if(!r.image&&cand[0])r.image=cand[0].replace(/^http:/,"https:");/* kan ikke gøres mindre: vis billedet direkte fra siden */
       return r;}
     catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
   throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
