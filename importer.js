@@ -355,7 +355,12 @@ const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash","gem
 let aiP=null;
 function loadAI(){if(!aiP)aiP=(async()=>{const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.apiKey)throw new Error("ingen Firebase-opsætning");
   const A=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app.js");const I=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-ai.js");
-  const app=A.getApps().find(a=>a.name==="madro-ai")||A.initializeApp(cfg,"madro-ai");return {I,ai:I.getAI(app,{backend:new I.GoogleAIBackend()})};})().catch(e=>{aiP=null;throw e;});
+  let app=A.getApps().find(a=>a.name==="madro-ai");
+  if(!app){app=A.initializeApp(cfg,"madro-ai");
+    /* App Check: beviser over for Google, at forespørgslen kommer fra Madro (reCAPTCHA v3) */
+    if(window.RECAPTCHA_SITE_KEY){const C=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app-check.js");
+      C.initializeAppCheck(app,{provider:new C.ReCaptchaV3Provider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});}}
+  return {I,ai:I.getAI(app,{backend:new I.GoogleAIBackend()})};})().catch(e=>{aiP=null;throw e;});
   return aiP;}
 async function imgPart(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));
   const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
@@ -397,7 +402,7 @@ async function recipeFromUrlAI(url,progress){
 
 /* diagnose: can this phone reach Gemini at all? */
 async function aiSelfTest(){const steps=[];let I,ai;
-  try{({I,ai}=await loadAI());steps.push("AI-modul hentet");}catch(e){throw new Error("Kunne ikke hente AI-modulet: "+(e&&e.message||e));}
+  try{({I,ai}=await loadAI());steps.push("AI-modul hentet"+(window.RECAPTCHA_SITE_KEY?" (med App Check)":" (uden App Check)"));}catch(e){throw new Error("Kunne ikke hente AI-modulet: "+(e&&e.message||e));}
   const errs=[];for(const m of AI_MODELS){try{const r=await I.getGenerativeModel(ai,{model:m}).generateContent("Svar kun med ordet OK");return steps.concat([m+" svarer: "+r.response.text().trim().slice(0,20)]).join(" · ");}
     catch(e){errs.push(m+": "+String(e&&e.message||e).slice(0,160));}}
   throw new Error(steps.concat(errs).join(" · "));}

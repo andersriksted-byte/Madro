@@ -8,5 +8,8 @@ window.FIREBASE_CONFIG = {
   appId: "1:41867769721:web:dd39785eac41b4686ce1a8"
 };
 
+/* reCAPTCHA v3-nøglens "site key" (offentlig) til Firebase App Check, som beskytter AI-læsningen. Tom = ingen App Check. */
+window.RECAPTCHA_SITE_KEY = "";
+
 /* Info til brugerne. Frekvensen styres af udvikleren i Claude-opgaven "Opdater tilbud". */
 window.MADRO_INFO = { offers: "søndag og torsdag morgen" };
