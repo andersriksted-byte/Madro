@@ -351,7 +351,7 @@ async function textFromImages(files,progress){
   return out.join("\n\n");}
 
 /* ---------- screenshots -> recipe with Gemini (Firebase AI Logic, gratisniveau) ---------- */
-const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3-flash","gemini-flash-latest","gemini-2.5-flash"];
+const FB_VER="13.5.1",AI_MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash","gemini-4-hydrogen"];
 let aiP=null;
 function loadAI(){if(!aiP)aiP=(async()=>{const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.apiKey)throw new Error("ingen Firebase-opsætning");
   const A=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app.js");const I=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-ai.js");
@@ -394,5 +394,12 @@ async function recipeFromUrlAI(url,progress){
       return r;}
     catch(e){last=e;errs.push(m+": "+String(e&&e.message||e).slice(0,140));if(/API_KEY|PERMISSION_DENIED|has not been used|disabled|quota|429|ingen opskrift|fandt ingen/i.test(String(e&&e.message||e)))break;}}
   throw new Error(errs.length?errs[errs.length-1]:"ukendt fejl");}
-window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages,recipeFromImagesAI};
+
+/* diagnose: can this phone reach Gemini at all? */
+async function aiSelfTest(){const steps=[];let I,ai;
+  try{({I,ai}=await loadAI());steps.push("AI-modul hentet");}catch(e){throw new Error("Kunne ikke hente AI-modulet: "+(e&&e.message||e));}
+  const errs=[];for(const m of AI_MODELS){try{const r=await I.getGenerativeModel(ai,{model:m}).generateContent("Svar kun med ordet OK");return steps.concat([m+" svarer: "+r.response.text().trim().slice(0,20)]).join(" · ");}
+    catch(e){errs.push(m+": "+String(e&&e.message||e).slice(0,160));}}
+  throw new Error(steps.concat(errs).join(" · "));}
+window.MadroImporter={importRecipe,recipeFromHTML,parseIngredient,isoDur,convText,localize,recipeFromText,textFromImages,recipeFromImagesAI,aiSelfTest};
 })();
