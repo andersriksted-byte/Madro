@@ -19,10 +19,10 @@
 <script src="lib/firebase-app-compat.js"></script>
 <script src="lib/firebase-auth-compat.js"></script>
 <script src="lib/firebase-firestore-compat.js"></script>
-<script>window.__appVersion="1798621067";</script>
-<script src="config.js?v=1798621067"></script>
-<script src="importer.js?v=1798621067"></script>
-<script src="shim.js?v=1798621067"></script>
+<script>window.__appVersion="1798621448";</script>
+<script src="config.js?v=1798621448"></script>
+<script src="importer.js?v=1798621448"></script>
+<script src="shim.js?v=1798621448"></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1422,7 +1422,7 @@ body.wv-on .toast{z-index:210}
         <input type="url" id="impUrl" placeholder="https://www.valdemarsro.dk/…">
       </div>
       <div class="web-only shots-row">
-        <label class="btn plain" for="impShots">📷 Fra screenshots</label><button type="button" class="linkbtn small" id="aiTest">Test AI-forbindelsen</button><input type="file" id="impShots" accept="image/*" multiple hidden>
+        <label class="btn plain" for="impShots">📷 Fra screenshots</label><button type="button" class="linkbtn small" id="aiTest">Test AI-forbindelsen</button><span class="small" id="aiTestOut" role="status" style="overflow-wrap:anywhere"></span><input type="file" id="impShots" accept="image/*" multiple hidden>
         <span class="small muted">Tag skærmbilleder af opskriften (ingredienser og fremgangsmåde) og vælg dem her. Billederne læses af Googles AI (Gemini), og du retter til, inden den gemmes.</span>
       </div>
       <div>
@@ -2661,7 +2661,7 @@ function impJob(st){
       const p=pill;p.onclick=()=>{p.remove();location.hash="#opskrifter";setTimeout(()=>{$("#importBox").style.display="flex";},80);};p.querySelector(".ip-x").onclick=e=>{e.stopPropagation();p.remove();};return true;}
   };
 }
-$("#aiTest").addEventListener("click",async()=>{const st=$("#impStatus");const M=window.MadroImporter;if(!M||!M.aiSelfTest){st.textContent="AI findes kun i web-versionen.";return;}
+$("#aiTest").addEventListener("click",async()=>{const st=$("#aiTestOut");const M=window.MadroImporter;if(!M||!M.aiSelfTest){st.textContent="AI findes kun i web-versionen.";return;}
   st.textContent="Tester AI-forbindelsen…";try{st.textContent="✅ "+await M.aiSelfTest();}catch(e){st.textContent="❌ "+String(e&&e.message||e);}});
 $("#impShots").addEventListener("change",async e=>{
   const files=[...e.target.files||[]].filter(f=>/^image\//.test(f.type||"image/"));e.target.value="";if(!files.length)return;
