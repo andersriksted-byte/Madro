@@ -357,9 +357,9 @@ function loadAI(){if(!aiP)aiP=(async()=>{const cfg=window.FIREBASE_CONFIG;if(!cf
   const A=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app.js");const I=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-ai.js");
   let app=A.getApps().find(a=>a.name==="madro-ai");
   if(!app){app=A.initializeApp(cfg,"madro-ai");
-    /* App Check: beviser over for Google, at forespørgslen kommer fra Madro (reCAPTCHA v3) */
+    /* App Check: beviser over for Google, at forespørgslen kommer fra Madro (Fraud Defense / reCAPTCHA Enterprise) */
     if(window.RECAPTCHA_SITE_KEY){const C=await import("https://www.gstatic.com/firebasejs/"+FB_VER+"/firebase-app-check.js");
-      C.initializeAppCheck(app,{provider:new C.ReCaptchaV3Provider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});}}
+      C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});}}
   return {I,ai:I.getAI(app,{backend:new I.GoogleAIBackend()})};})().catch(e=>{aiP=null;throw e;});
   return aiP;}
 async function imgPart(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));
