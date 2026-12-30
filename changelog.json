@@ -1,5 +1,15 @@
 [
  {
+  "v": "1798625927",
+  "date": "2026-12-30",
+  "new": [
+   "Antal på indkøbslisten: Tryk på tallet ude til venstre ved en vare, så kommer minus og plus frem, og du kan ændre antallet."
+  ],
+  "fixed": [
+   "Indkøbslisten er mere overskuelig: Tilbuddet står ikke længere under varen – %-mærket viser, at der er tilbud, og du ser det, når du trykker på varen."
+  ]
+ },
+ {
   "v": "1798625611",
   "date": "2026-12-30",
   "new": [
