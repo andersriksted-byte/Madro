@@ -272,6 +272,7 @@ async function importRecipe(url,progress){
     try{r=await recipeFromUrlAI(url,progress);}
     catch(e2){console.warn("AI-hentning fejlede",e2);throw new Error("AI: "+String((e2&&e2.message)||e2).slice(0,110)+" · "+String((first&&first.message)||first));}}
   else await localize(r,progress);
+  if(!r.image){const w=(await wpImage(url))||(await linkPreviewImage(url));if(w)r.image=w;}
   if(r.image){if(progress)progress("Henter billedet…");const orig=r.image;r.image=(await fetchImage(orig))||orig;}
   if(!r.nutrition)delete r.nutrition;
   return r;
@@ -407,6 +408,10 @@ async function wpImage(url){try{const u=new URL(url);const slug=u.pathname.split
   const m=p._embedded&&p._embedded["wp:featuredmedia"]&&p._embedded["wp:featuredmedia"][0];
   const sz=m&&m.media_details&&m.media_details.sizes;const pick=sz&&(sz.large||sz.medium_large||sz.full);
   return (pick&&pick.source_url)||(m&&m.source_url)||p.jetpack_featured_media_url||"";}catch(e){return "";}}
+/* sidens hovedbillede via Microlink (læser og:image med en rigtig browser; gratis, uden nøgle) */
+async function linkPreviewImage(url){try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+  const r=await fetch("https://api.microlink.io/?url="+encodeURIComponent(url),{signal:ctl.signal});clearTimeout(t);if(!r.ok)return "";
+  const j=await r.json();return (j&&j.data&&j.data.image&&j.data.image.url)||"";}catch(e){return "";}}
 async function recipeFromUrlAI(url,progress){
   if(progress)progress("Siden spærrer – lader AI læse opskriften…");const {I,ai}=await loadAI();let last=null;const errs=[];
   const prompt="Hent siden "+url+" og læs opskriften på den. Returnér KUN JSON (ingen forklaring, ingen ```), med disse felter:\n"+
@@ -419,7 +424,8 @@ async function recipeFromUrlAI(url,progress){
       if(j.error||!(j.ingredients||[]).length)throw new Error("AI fandt ingen opskrift på siden");
       const r=normAI(j);r.source=url;
       if(progress)progress("Henter billedet…");
-      const cand=[await wpImage(url),/^https?:\/\//.test(j.image||"")?j.image:""].filter(Boolean);
+      let cand=[await wpImage(url),/^https?:\/\//.test(j.image||"")?j.image:""].filter(Boolean);
+      if(!cand.length){const lp=await linkPreviewImage(url);if(lp)cand=[lp];}
       for(const c of cand){const d=await fetchImage(c);if(d){r.image=d;break;}}
       if(!r.image&&cand[0])r.image=cand[0].replace(/^http:/,"https:");/* kan ikke gøres mindre: vis billedet direkte fra siden */
       return r;}
